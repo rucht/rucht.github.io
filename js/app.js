@@ -3,7 +3,7 @@ import { getDatabase, ref, onValue, get, push, update, remove, runTransaction, q
   from "https://www.gstatic.com/firebasejs/11.6.0/firebase-database.js";
 import { getAuth, GoogleAuthProvider, signInWithPopup, onAuthStateChanged, signOut }
   from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
-import { FIREBASE_CONFIG, USERS, CITIES } from "./config.js";
+import { FIREBASE_CONFIG, USERS, CITIES } from "./config.js?v=3";
 
 const app = initializeApp(FIREBASE_CONFIG);
 const db = getDatabase(app);
@@ -176,12 +176,16 @@ $("claim-btn").addEventListener("click", async () => {
   if (!code) { claimMsg("Davet kodunu gir"); return; }
   btn.disabled = true; btn.textContent = "⏳"; claimMsg("");
   try {
-    await update(ref(db), { [`members/${user.uid}`]: { name: selectedName, code }, [`names/${selectedName}`]: user.uid });
+    const write = update(ref(db), { [`members/${user.uid}`]: { name: selectedName, code }, [`names/${selectedName}`]: user.uid });
+    const timeout = new Promise((_, rej) => setTimeout(() => rej(new Error("timeout")), 12000));
+    await Promise.race([write, timeout]);
     claimMsg("Hoş geldin! 🎉", true);
     enter(user.uid, selectedName);
   } catch (e) {
     console.warn("claim failed", e);
-    claimMsg("Katılamadın: davet kodu yanlış ya da bu isim alınmış.");
+    claimMsg(e?.message === "timeout"
+      ? "Sunucudan yanıt yok. İnternetini kontrol et ve sayfayı yenile."
+      : "Katılamadın: davet kodu yanlış ya da bu isim alınmış.");
     const keep = selectedName; await renderClaim();
     const b = [...$("user-grid").children].find(x => x.textContent === keep && !x.disabled);
     if (b) { selectedName = keep; b.classList.add("sel"); }
