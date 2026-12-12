@@ -1,13 +1,13 @@
 // Firebase web config. These values are public by design (every Firebase web app ships them);
 // what protects the data is Google sign-in + the rules in database.rules.json.
 export const FIREBASE_CONFIG = {
-  apiKey: "AIzaSyCUTBQ5oIgF1GEU8rGj9Mxqz7a2g1Ecswk",
-  authDomain: "timetemp-9b1a5.firebaseapp.com",
-  databaseURL: "https://timetemp-9b1a5-default-rtdb.firebaseio.com/",
-  projectId: "timetemp-9b1a5",
-  storageBucket: "timetemp-9b1a5.firebasestorage.app",
-  messagingSenderId: "580366684921",
-  appId: "1:580366684921:web:2133261bcfccc0a21a0828"
+  apiKey: "AIzaSyBIuecLaaz-fgDHL4d6ZjavZOzMbHam2lY",
+  authDomain: "unfortunately-8bbc7.firebaseapp.com",
+  databaseURL: "https://unfortunately-8bbc7-default-rtdb.europe-west1.firebasedatabase.app",
+  projectId: "unfortunately-8bbc7",
+  storageBucket: "unfortunately-8bbc7.firebasestorage.app",
+  messagingSenderId: "309007298935",
+  appId: "1:309007298935:web:ab95b3909c5553def83172"
 };
 
 // Group members: short name + badge colour. `light` = badge needs dark text.

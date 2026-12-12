@@ -3,7 +3,7 @@ import { getDatabase, ref, onValue, get, push, update, remove, runTransaction, q
   from "https://www.gstatic.com/firebasejs/11.6.0/firebase-database.js";
 import { getAuth, GoogleAuthProvider, signInWithPopup, onAuthStateChanged, signOut }
   from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
-import { FIREBASE_CONFIG, USERS, CITIES } from "./config.js?v=3";
+import { FIREBASE_CONFIG, USERS, CITIES } from "./config.js?v=4";
 
 const app = initializeApp(FIREBASE_CONFIG);
 const db = getDatabase(app);
