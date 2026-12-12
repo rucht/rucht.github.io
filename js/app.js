@@ -160,25 +160,32 @@ async function renderClaim() {
     if (u.light) { b.style.color = "#000"; b.style.textShadow = "none"; }
     if (taken[u.name]) { b.disabled = true; b.title = "Bu isim alınmış"; }
     b.addEventListener("click", () => {
-      selectedName = u.name;
+      selectedName = u.name; claimMsg("");
       grid.querySelectorAll(".user-btn").forEach(x => x.classList.toggle("sel", x === b));
     });
     grid.appendChild(b);
   });
 }
 
+function claimMsg(text, ok = false) { const m = $("claim-msg"); m.textContent = text; m.classList.toggle("ok", ok); }
+$("invite-inp").addEventListener("keydown", e => { if (e.key === "Enter") $("claim-btn").click(); });
 $("claim-btn").addEventListener("click", async () => {
-  const code = $("invite-inp").value.trim(), user = auth.currentUser;
-  if (!user) return;
-  if (!selectedName) { toast("Önce ismini seç", "wrn"); return; }
-  if (!code) { toast("Davet kodunu gir", "wrn"); return; }
+  const code = $("invite-inp").value.trim(), user = auth.currentUser, btn = $("claim-btn");
+  if (!user) { claimMsg("Önce Google ile giriş yap"); showCard("signin"); return; }
+  if (!selectedName) { claimMsg("Önce yukarıdan ismini seç 👆"); return; }
+  if (!code) { claimMsg("Davet kodunu gir"); return; }
+  btn.disabled = true; btn.textContent = "⏳"; claimMsg("");
   try {
     await update(ref(db), { [`members/${user.uid}`]: { name: selectedName, code }, [`names/${selectedName}`]: user.uid });
+    claimMsg("Hoş geldin! 🎉", true);
     enter(user.uid, selectedName);
   } catch (e) {
-    toast("Katılamadın: davet kodu yanlış ya da isim alınmış", "err", 5000);
-    renderClaim();
-  }
+    console.warn("claim failed", e);
+    claimMsg("Katılamadın: davet kodu yanlış ya da bu isim alınmış.");
+    const keep = selectedName; await renderClaim();
+    const b = [...$("user-grid").children].find(x => x.textContent === keep && !x.disabled);
+    if (b) { selectedName = keep; b.classList.add("sel"); }
+  } finally { btn.disabled = false; btn.textContent = "Katıl"; }
 });
 
 onAuthStateChanged(auth, async user => {
