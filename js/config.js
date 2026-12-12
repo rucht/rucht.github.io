@@ -1,0 +1,35 @@
+// Firebase web config. These values are public by design (every Firebase web app ships them);
+// what protects the data is Google sign-in + the rules in database.rules.json.
+export const FIREBASE_CONFIG = {
+  apiKey: "AIzaSyCUTBQ5oIgF1GEU8rGj9Mxqz7a2g1Ecswk",
+  authDomain: "timetemp-9b1a5.firebaseapp.com",
+  databaseURL: "https://timetemp-9b1a5-default-rtdb.firebaseio.com/",
+  projectId: "timetemp-9b1a5",
+  storageBucket: "timetemp-9b1a5.firebasestorage.app",
+  messagingSenderId: "580366684921",
+  appId: "1:580366684921:web:2133261bcfccc0a21a0828"
+};
+
+// Group members: short name + badge colour. `light` = badge needs dark text.
+export const USERS = [
+  { name: "AK",  color: "#e74c3c" },
+  { name: "KD",  color: "#e67e22" },
+  { name: "MA",  color: "#2ecc71" },
+  { name: "AKK", color: "#9b59b6" },
+  { name: "HAC", color: "#f1c40f", light: true },
+  { name: "KBE", color: "#95a5a6", light: true },
+  { name: "BB",  color: "#3498db" },
+  { name: "ÖÖ",  color: "#8d6e63" }
+];
+
+// `key` is the database path used for each city's photo (kept from the old site so existing photos still load).
+const commons = file => `https://commons.wikimedia.org/wiki/Special:FilePath/${encodeURIComponent(file)}?width=800`;
+export const CITIES = [
+  { key: "Istanbul",  name: "İstanbul",  tz: "Europe/Istanbul",     lat: 41.0082, lon: 28.9784,   img: commons("Bosphorus skyline 1.jpg") },
+  { key: "Ankara",    name: "Ankara",    tz: "Europe/Istanbul",     lat: 39.9334, lon: 32.8597,   img: commons("Anıtkabir, Ankara, Turquía, 2024-10-03, DD 25.jpg") },
+  { key: "Munich",    name: "Münih",     tz: "Europe/Berlin",       lat: 48.1351, lon: 11.5820,   img: commons("Frauenkirche and Neues Rathaus Munich March 2013.JPG") },
+  { key: "Boston",    name: "Boston",    tz: "America/New_York",    lat: 42.3601, lon: -71.0589,  img: commons("Boston USA Skyline (cropped).jpg") },
+  { key: "Leipzig",   name: "Leipzig",   tz: "Europe/Berlin",       lat: 51.3397, lon: 12.3731,   img: commons("Leipzig Augustusplatz.jpg") },
+  { key: "Tucson",    name: "Tucson",    tz: "America/Phoenix",     lat: 32.2226, lon: -110.9747, img: commons("Tucson skyline.JPG") },
+  { key: "San Diego", name: "San Diego", tz: "America/Los_Angeles", lat: 32.7157, lon: -117.1611, img: commons("San Diego downtown skyline.jpg") }
+];
