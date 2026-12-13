@@ -1,7 +1,7 @@
 // World map of everyone's cities. Faint dotted great-circle lines connect every pair;
 // clicking a line shows the distance, an approximate flight time and the time difference.
-import { $, el } from "./core.js?v=6";
-import { CITIES } from "./config.js?v=6";
+import { $, el } from "./core.js?v=7";
+import { CITIES } from "./config.js?v=7";
 
 let started = false, map = null, tiles = null;
 
@@ -51,7 +51,7 @@ const localTime = tz => new Date().toLocaleTimeString("tr-TR", { timeZone: tz, h
 // OpenStreetMap tiles (free, attribution required). Dark mode darkens them with a CSS filter.
 const TILE_URL = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
 // Label side per city, so neighbours (Münih/Leipzig, İstanbul/Ankara, Tucson/San Diego) don't overlap.
-const LABEL_DIR = { Istanbul: "left", Ankara: "right", Munich: "bottom", Leipzig: "top", Boston: "top", Tucson: "right", "San Diego": "left" };
+const LABEL_DIR = { Istanbul: "bottom", Ankara: "right", Munich: "left", Leipzig: "top", Boston: "top", Tucson: "right", "San Diego": "left" };
 const LABEL_OFF = { top: [0, -8], bottom: [0, 8], left: [-8, 0], right: [8, 0] };
 
 export async function initMap() {
