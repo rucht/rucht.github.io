@@ -2,8 +2,8 @@
 // As soon as someone has answered both, they see the correct answers, what everyone picked,
 // and the scoreboard updates right away. Answers live in the database under trivia/<day>/<name>/<0|1>.
 import { ref, onValue, set, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-database.js";
-import { db, $, el, badge, toast, errMsg, state, trDayKey, USERS } from "./core.js?v=8";
-import { QUESTIONS } from "./quiz-data.js?v=8";
+import { db, $, el, badge, toast, errMsg, state, trDayKey, USERS } from "./core.js?v=10";
+import { QUESTIONS } from "./quiz-data.js?v=10";
 
 const START = "2026-12-13";            // first day of this question set
 const PER_DAY = 2;

@@ -1,8 +1,9 @@
 // City cards: photo, local time, weather and a "living sky" that follows the real time of day
 // in each city (dawn, day, golden hour, dusk, night) with stars, rain, snow and storms.
 import { ref, onValue, update } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-database.js";
-import { db, $, el, safeImg, toast, errMsg, resizeToDataUrl, fetchWithTimeout, state } from "./core.js?v=8";
-import { CITIES } from "./config.js?v=8";
+import { db, $, el, safeImg, toast, errMsg, resizeToDataUrl, fetchWithTimeout, state } from "./core.js?v=10";
+import { CITIES } from "./config.js?v=10";
+import { openCam } from "./cams.js?v=10";
 
 const WX = { 0: "☀️ Açık", 1: "🌤 Az bulutlu", 2: "⛅ Parçalı bulutlu", 3: "☁️ Kapalı", 45: "🌫 Sis", 48: "🌫 Kırağılı sis",
   51: "🌦 Çisenti", 53: "🌦 Çisenti", 55: "🌦 Yoğun çisenti", 56: "🌧 Donan çisenti", 57: "🌧 Donan çisenti",
@@ -85,6 +86,13 @@ export function initCities() {
     city.condEl = el("p", "city-cond", "--");
     city.sunEl = el("p", "city-sun", "");
     body.append(el("h3", null, city.name), city.timeEl, city.phaseEl, city.tempEl, city.condEl, city.sunEl);
+    if (city.cam) {
+      const camBtn = el("button", "cam-btn", city.cam.type === "link" ? "📹 Canlı ↗" : "📹 Canlı");
+      camBtn.type = "button";
+      camBtn.title = city.cam.type === "link" ? `${city.cam.label} · yeni sekmede açılır` : city.cam.label;
+      camBtn.addEventListener("click", () => openCam(city));
+      body.appendChild(camBtn);
+    }
     info.append(city.starsEl, city.fxEl, body);
     city.infoEl = info;
     card.append(wrap, info); grid.appendChild(card);

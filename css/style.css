@@ -430,3 +430,18 @@ body{padding-top:calc(90px + env(safe-area-inset-top))}
 .qz-opt.wrong{border-color:#ef4444;background:rgba(239,68,68,.12)}
 .qz-opt.wrong .qz-letter{background:#ef4444;color:#fff}
 .qz-today{font-size:.7rem;font-weight:700;color:#16a34a}
+
+/* ── LIVE CAMERAS ───────────────────────────────────────────────── */
+.cam-btn{margin-top:10px;padding:6px 14px;border-radius:16px;border:1px solid rgba(255,255,255,.45);background:rgba(0,0,0,.25);color:#fff;font:700 .76rem "Poppins",sans-serif;cursor:pointer;-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);transition:background .2s,transform .15s}
+.cam-btn:hover{background:rgba(0,0,0,.45);transform:translateY(-1px)}
+.cam-modal{position:fixed;inset:0;z-index:20000;background:rgba(0,0,0,.82);display:none;align-items:center;justify-content:center;padding:16px;padding-top:calc(16px + env(safe-area-inset-top));padding-bottom:calc(16px + env(safe-area-inset-bottom))}
+.cam-modal.on{display:flex}
+.cam-box{width:100%;max-width:960px;background:#111;border-radius:16px;overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,.6)}
+.cam-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px;color:#fff}
+.cam-title{font-weight:700;font-size:1rem}
+.cam-sub{font-size:.76rem;opacity:.7}
+.cam-close{background:rgba(255,255,255,.12);border:none;color:#fff;width:36px;height:36px;border-radius:50%;font-size:1.4rem;cursor:pointer;flex-shrink:0}
+.cam-ratio{position:relative;aspect-ratio:16/9;background:#000}
+.cam-ratio iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.cam-foot{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:10px 16px;font-size:.72rem;color:rgba(255,255,255,.6)}
+.cam-yt{color:#fca5a5;font-weight:600;text-decoration:none}

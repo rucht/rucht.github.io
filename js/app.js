@@ -3,13 +3,13 @@ import { ref, onValue, get, push, update, remove, runTransaction, query, limitTo
 import { GoogleAuthProvider, signInWithPopup, onAuthStateChanged, signOut }
   from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
 import { db, auth, $, el, PLACEHOLDER, safeUrl, safeImg, userInfo, badge, toast, confirm2, resizeToDataUrl,
-  fetchWithTimeout, errMsg, state, canDelete, dayKey, USERS } from "./core.js?v=8";
-import { initCities } from "./cities.js?v=8";
-import { initPresence, renderPresence } from "./presence.js?v=8";
-import { initQuiz } from "./quiz.js?v=8";
-import { initMap } from "./map.js?v=8";
-import { initHolidays, loadTodayHolidays } from "./holidays.js?v=8";
-import { initPanels, onPanelOpen } from "./panels.js?v=8";
+  fetchWithTimeout, errMsg, state, canDelete, dayKey, USERS } from "./core.js?v=10";
+import { initCities } from "./cities.js?v=10";
+import { initPresence, renderPresence } from "./presence.js?v=10";
+import { initQuiz } from "./quiz.js?v=10";
+import { initMap } from "./map.js?v=10";
+import { initHolidays, loadTodayHolidays } from "./holidays.js?v=10";
+import { initPanels, onPanelOpen } from "./panels.js?v=10";
 
 /* ── THEME ───────────────────────────────────────────────────────── */
 const themeBtn = $("theme-btn");
