@@ -1,6 +1,6 @@
 // Live city cameras. YouTube live streams play in a pop-up (nothing loads until someone taps);
 // cameras that can't be embedded open their own website in a new tab.
-import { el } from "./core.js?v=10";
+import { el } from "./core.js?v=11";
 
 let modal = null, frame = null, titleEl = null, subEl = null, ytLink = null;
 
