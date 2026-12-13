@@ -1,7 +1,7 @@
 // World map of everyone's cities. Faint dotted great-circle lines connect every pair;
 // clicking a line shows the distance, an approximate flight time and the time difference.
-import { $, el } from "./core.js?v=5";
-import { CITIES } from "./config.js?v=5";
+import { $, el } from "./core.js?v=6";
+import { CITIES } from "./config.js?v=6";
 
 let started = false, map = null, tiles = null;
 
@@ -48,9 +48,11 @@ const fmtKm = km => Math.round(km).toLocaleString("tr-TR") + " km";
 function fmtDur(h) { const H = Math.floor(h), M = Math.round((h - H) * 60 / 5) * 5; return M ? `${H} sa ${M} dk` : `${H} sa`; }
 const localTime = tz => new Date().toLocaleTimeString("tr-TR", { timeZone: tz, hour: "2-digit", minute: "2-digit" });
 
-const tileUrl = () => document.body.classList.contains("dark")
-  ? "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png"
-  : "https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png";
+// OpenStreetMap tiles (free, attribution required). Dark mode darkens them with a CSS filter.
+const TILE_URL = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
+// Label side per city, so neighbours (Münih/Leipzig, İstanbul/Ankara, Tucson/San Diego) don't overlap.
+const LABEL_DIR = { Istanbul: "left", Ankara: "right", Munich: "bottom", Leipzig: "top", Boston: "top", Tucson: "right", "San Diego": "left" };
+const LABEL_OFF = { top: [0, -8], bottom: [0, 8], left: [-8, 0], right: [8, 0] };
 
 export async function initMap() {
   if (started) { map?.invalidateSize(); return; }
@@ -61,9 +63,8 @@ export async function initMap() {
   catch { box.textContent = "Harita yüklenemedi. İnternet bağlantını kontrol et."; started = false; return; }
 
   map = L.map(box, { worldCopyJump: false, zoomSnap: 0.25, scrollWheelZoom: false, attributionControl: true });
-  tiles = L.tileLayer(tileUrl(), { maxZoom: 12, subdomains: "abcd",
-    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>' }).addTo(map);
-  new MutationObserver(() => tiles.setUrl(tileUrl())).observe(document.body, { attributes: true, attributeFilter: ["class"] });
+  tiles = L.tileLayer(TILE_URL, { maxZoom: 12,
+    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' }).addTo(map);
 
   const accent = getComputedStyle(document.documentElement).getPropertyValue("--accent").trim() || "#f59e0b";
   const lineStyle = { color: accent, weight: 1.6, opacity: 0.45, dashArray: "1 7", lineCap: "round", interactive: false };
@@ -92,7 +93,8 @@ export async function initMap() {
 
   const markers = CITIES.map(c => {
     const m = L.circleMarker([c.lat, c.lon], { radius: 7, color: "#fff", weight: 2, fillColor: accent, fillOpacity: 1 }).addTo(map);
-    m.bindTooltip(`${c.name} · ${localTime(c.tz)}`, { permanent: true, direction: "top", offset: [0, -8], className: "map-label" });
+    const dir = LABEL_DIR[c.key] || "top";
+    m.bindTooltip(`${c.name} · ${localTime(c.tz)}`, { permanent: true, direction: dir, offset: LABEL_OFF[dir], className: "map-label" });
     return [m, c];
   });
   setInterval(() => markers.forEach(([m, c]) => m.setTooltipContent(`${c.name} · ${localTime(c.tz)}`)), 30000);

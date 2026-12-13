@@ -1,8 +1,8 @@
 // "Günün Sorusu": one 4-option question per day (Turkey time), one answer per person.
 // The next day the answer is revealed with who picked what, and a small scoreboard counts correct answers.
 import { ref, onValue, set, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-database.js";
-import { db, $, el, badge, toast, errMsg, state, trDayKey, USERS } from "./core.js?v=5";
-import { QUESTIONS } from "./quiz-data.js?v=5";
+import { db, $, el, badge, toast, errMsg, state, trDayKey, USERS } from "./core.js?v=6";
+import { QUESTIONS } from "./quiz-data.js?v=6";
 
 const START = "2026-12-13";            // first quiz day
 const LETTERS = ["A", "B", "C", "D"];

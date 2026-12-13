@@ -1,7 +1,7 @@
 // Public holidays per city (national + the city's state/region), from the free Nager.Date API,
 // shown as a 12-month calendar for one city at a time.
-import { $, el, fetchWithTimeout, pad2 } from "./core.js?v=5";
-import { CITIES } from "./config.js?v=5";
+import { $, el, fetchWithTimeout, pad2 } from "./core.js?v=6";
+import { CITIES } from "./config.js?v=6";
 
 const TTL = 7 * 24 * 3600e3;
 const memo = new Map();
@@ -89,7 +89,11 @@ async function render() {
 
   // next upcoming holiday (from the city's local today)
   const today = localDate(current.tz);
-  const up = hols.find(h => h.date >= today);
+  let up = hols.find(h => h.date >= today);
+  if (!up && year === +today.slice(0, 4)) {
+    try { up = (await cityHolidays(current, year + 1))[0]; } catch {}
+    if (current.key + year !== want) return;
+  }
   if (up) {
     const days = Math.round((new Date(up.date + "T00:00:00Z") - new Date(today + "T00:00:00Z")) / 864e5);
     next.textContent = days === 0 ? `🎉 Bugün: ${holidayText(up)}` : `Sıradaki: ${holidayText(up)} · ${days} gün sonra`;

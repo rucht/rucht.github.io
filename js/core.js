@@ -1,7 +1,7 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-app.js";
 import { getDatabase } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-database.js";
 import { getAuth } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
-import { FIREBASE_CONFIG, USERS } from "./config.js?v=5";
+import { FIREBASE_CONFIG, USERS } from "./config.js?v=6";
 
 // Shared Firebase handles + small DOM helpers used by every module.
 const app = initializeApp(FIREBASE_CONFIG);

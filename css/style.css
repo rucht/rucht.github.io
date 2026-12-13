@@ -398,3 +398,5 @@ details.panel.widget + details.panel.widget{margin-top:16px}
 .hol-date{width:130px;flex-shrink:0;color:var(--text-muted)}
 .hol-name small{color:var(--text-muted)}
 .hol-src{margin-top:10px;font-size:.7rem;color:var(--text-muted)}
+body.dark #world-map .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(.9) contrast(.9)}
+.map-label{font-size:.68rem;padding:1px 6px}
