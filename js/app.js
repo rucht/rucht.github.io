@@ -1,76 +1,15 @@
-import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-app.js";
-import { getDatabase, ref, onValue, get, push, update, remove, runTransaction, query, limitToLast }
+import { ref, onValue, get, push, update, remove, runTransaction, query, limitToLast }
   from "https://www.gstatic.com/firebasejs/11.6.0/firebase-database.js";
-import { getAuth, GoogleAuthProvider, signInWithPopup, onAuthStateChanged, signOut }
+import { GoogleAuthProvider, signInWithPopup, onAuthStateChanged, signOut }
   from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
-import { FIREBASE_CONFIG, USERS, CITIES } from "./config.js?v=4";
-
-const app = initializeApp(FIREBASE_CONFIG);
-const db = getDatabase(app);
-const auth = getAuth(app);
-
-/* ── HELPERS ─────────────────────────────────────────────────────── */
-const $ = id => document.getElementById(id);
-const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
-const PLACEHOLDER = "https://placehold.co/80x120/333/fff?text=Film";
-
-// Only http(s) links are ever put into href/src, so a stored "javascript:" link can't run code.
-function safeUrl(u) {
-  try { const x = new URL(u); return x.protocol === "https:" || x.protocol === "http:" ? x.href : null; } catch { return null; }
-}
-function safeImg(u) {
-  if (typeof u !== "string") return null;
-  if (u.startsWith("data:image/")) return u;
-  return safeUrl(u);
-}
-function userInfo(name) { return USERS.find(u => u.name === name) || { name, color: "#888" }; }
-function badge(name, cls) {
-  const u = userInfo(name), b = el("span", cls, name);
-  b.style.background = u.color;
-  b.style.color = u.light ? "#000" : "#fff";
-  b.style.textShadow = u.light ? "none" : "0 1px 2px rgba(0,0,0,.6)";
-  return b;
-}
-
-function toast(msg, type = "inf", dur = 3200) {
-  const d = el("div", `toast ${type}`, msg);
-  $("toast-wrap").appendChild(d);
-  setTimeout(() => { d.style.transition = "opacity .35s"; d.style.opacity = "0"; setTimeout(() => d.remove(), 380); }, dur);
-}
-
-function confirm2(msg, yesLabel = "Sil") {
-  return new Promise(res => {
-    const m = $("confirm-modal"), yes = $("conf-yes"), no = $("conf-no");
-    $("conf-msg").textContent = msg; yes.textContent = yesLabel; m.classList.add("on");
-    const done = v => { m.classList.remove("on"); yes.removeEventListener("click", onY); no.removeEventListener("click", onN); res(v); };
-    const onY = () => done(true), onN = () => done(false);
-    yes.addEventListener("click", onY); no.addEventListener("click", onN);
-  });
-}
-
-function resizeToDataUrl(file, maxW = 900, quality = .75) {
-  return new Promise((res, rej) => {
-    const fr = new FileReader();
-    fr.onload = ev => {
-      const img = new Image();
-      img.onload = () => {
-        const cv = document.createElement("canvas"); let w = img.width, h = img.height;
-        if (w > maxW) { h = Math.round(h * (maxW / w)); w = maxW; }
-        cv.width = w; cv.height = h; cv.getContext("2d").drawImage(img, 0, 0, w, h);
-        res(cv.toDataURL("image/jpeg", quality));
-      };
-      img.onerror = rej; img.src = ev.target.result;
-    };
-    fr.onerror = rej; fr.readAsDataURL(file);
-  });
-}
-
-async function fetchWithTimeout(url, ms = 6000) {
-  const ctrl = new AbortController(), tid = setTimeout(() => ctrl.abort(), ms);
-  try { return await fetch(url, { signal: ctrl.signal }); } finally { clearTimeout(tid); }
-}
-
-const errMsg = e => (e?.code === "PERMISSION_DENIED" || /permission/i.test(e?.message || "")) ? "Yetkin yok" : (e?.message || "Bilinmeyen hata");
+import { db, auth, $, el, PLACEHOLDER, safeUrl, safeImg, userInfo, badge, toast, confirm2, resizeToDataUrl,
+  fetchWithTimeout, errMsg, state, canDelete, dayKey, USERS } from "./core.js?v=5";
+import { initCities } from "./cities.js?v=5";
+import { initPresence, renderPresence } from "./presence.js?v=5";
+import { initQuiz } from "./quiz.js?v=5";
+import { initMap } from "./map.js?v=5";
+import { initHolidays, loadTodayHolidays } from "./holidays.js?v=5";
+import { initPanels, onPanelOpen } from "./panels.js?v=5";
 
 /* ── THEME ───────────────────────────────────────────────────────── */
 const themeBtn = $("theme-btn");
@@ -134,7 +73,7 @@ $("auth-bg-in").addEventListener("change", async e => {
 });
 
 /* ── AUTH ────────────────────────────────────────────────────────── */
-let me = null;              // { uid, name, color, light }
+let me = null;              // same object as state.me
 let selectedName = null;
 
 function showCard(which) {
@@ -209,7 +148,7 @@ onAuthStateChanged(auth, async user => {
 
 let started = false;
 function enter(uid, name) {
-  me = { uid, ...userInfo(name) };
+  me = state.me = { uid, ...userInfo(name) };
   const chip = $("user-chip");
   chip.textContent = me.name; chip.style.background = me.color; chip.style.color = me.light ? "#000" : "#fff";
   chip.classList.add("on");
@@ -286,7 +225,6 @@ $("film-add").addEventListener("click", async () => {
 });
 
 let allFilms = [];
-const canDelete = item => me && (!item.uploader || item.uploader === me.name);
 
 function mkFilm(f) {
   const div = el("div", "film-item");
@@ -383,11 +321,12 @@ $("wheel-spin-btn").addEventListener("click", () => {
 
 /* ── CALENDAR ────────────────────────────────────────────────────── */
 let calDate = new Date(), selKey = null, evData = {};
-const dayKey = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
 function renderTodayEvents() {
   const evs = evData[dayKey(new Date())], box = $("today-events-preview"), list = $("today-events-list");
-  if (!evs || !Object.keys(evs).length) { box.style.display = "none"; return; }
+  const n = evs ? Object.keys(evs).length : 0;
+  $("cal-meta").textContent = n ? `bugün ${n} etkinlik` : "";
+  if (!n) { box.style.display = "none"; return; }
   list.innerHTML = "";
   Object.values(evs).forEach(ev => {
     const item = el("div", "tev-item");
@@ -447,54 +386,6 @@ $("ev-desc").addEventListener("keydown", e => { if (e.key === "Enter") $("ev-add
 $("cal-prev").addEventListener("click", () => { calDate.setMonth(calDate.getMonth() - 1, 1); renderCal(); });
 $("cal-next").addEventListener("click", () => { calDate.setMonth(calDate.getMonth() + 1, 1); renderCal(); });
 renderCal();
-
-/* ── CITIES ──────────────────────────────────────────────────────── */
-const WX = { 0: "☀️ Açık", 1: "🌤 Az bulutlu", 2: "⛅ Parçalı bulutlu", 3: "☁️ Kapalı", 45: "🌫 Sis", 48: "🌫 Kırağılı sis",
-  51: "🌦 Çisenti", 53: "🌦 Çisenti", 55: "🌦 Yoğun çisenti", 61: "🌦 Hafif yağmur", 63: "🌧 Yağmur", 65: "🌧 Sağanak",
-  71: "🌨 Hafif kar", 73: "🌨 Kar", 75: "❄️ Yoğun kar", 77: "🌨 Kar taneleri", 80: "🌧 Sağanak", 81: "🌧 Sağanak", 82: "⛈ Şiddetli sağanak",
-  85: "🌨 Kar sağanağı", 86: "🌨 Kar sağanağı", 95: "⛈ Fırtına", 96: "⛈ Dolulu fırtına", 99: "⛈ Dolulu fırtına" };
-
-CITIES.forEach(city => {
-  const card = el("div", "city-card"), wrap = el("div", "city-img-wrap skeleton");
-  const img = el("img", "loading"); img.alt = city.name;
-  const setImg = url => {
-    const tmp = new Image();
-    tmp.onload = () => { img.src = url; img.classList.remove("loading"); wrap.classList.remove("skeleton"); };
-    tmp.onerror = () => { if (url !== city.img) setImg(city.img); };
-    tmp.src = url;
-  };
-  const prog = el("div", "up-overlay"); prog.append(el("div", "spinner"), el("span", "up-txt", "Yükleniyor…"));
-  wrap.append(img, prog);
-  const info = el("div", "city-info");
-  city.timeEl = el("p", "city-time", "--:--"); city.tempEl = el("p", "city-temp", "-- °C"); city.condEl = el("p", "city-cond", "--");
-  info.append(el("h3", null, city.name), city.timeEl, city.tempEl, city.condEl);
-  const actions = el("div", "city-actions"), lbl = el("label", "upload-label-btn", "📷 Fotoğraf");
-  const fileIn = el("input"); fileIn.type = "file"; fileIn.accept = "image/*"; fileIn.hidden = true;
-  lbl.appendChild(fileIn); actions.appendChild(lbl); info.appendChild(actions);
-  card.append(wrap, info); $("cities").appendChild(card);
-  setImg(city.img);
-  fileIn.addEventListener("change", async () => {
-    const file = fileIn.files[0]; if (!file || !me) return; prog.classList.add("on");
-    try { await update(ref(db, `cities/${city.key}`), { img: await resizeToDataUrl(file, 800, .72) }); toast(`${city.name} güncellendi ✅`, "ok"); }
-    catch (e) { toast("Yükleme başarısız: " + errMsg(e), "err"); }
-    finally { prog.classList.remove("on"); fileIn.value = ""; }
-  });
-  city.subscribe = () => onValue(ref(db, `cities/${city.key}/img`), s => { const u = safeImg(s.val()); if (u) setImg(u); });
-});
-
-async function updateWeather() {
-  await Promise.all(CITIES.map(async city => {
-    try {
-      const r = await fetchWithTimeout(`https://api.open-meteo.com/v1/forecast?latitude=${city.lat}&longitude=${city.lon}&current_weather=true`);
-      const w = (await r.json()).current_weather;
-      city.tempEl.textContent = `${Math.round(w.temperature)} °C`; city.condEl.textContent = WX[w.weathercode] || "—";
-    } catch {}
-  }));
-}
-function updateTime() {
-  const now = new Date();
-  CITIES.forEach(c => c.timeEl.textContent = now.toLocaleTimeString("tr-TR", { timeZone: c.tz, hour: "2-digit", minute: "2-digit" }));
-}
 
 /* ── PHOTO GALLERIES ─────────────────────────────────────────────── */
 // New photos are stored twice: a small thumbnail in the list (loads fast) and the full image
@@ -595,18 +486,25 @@ async function updateCurrency() {
 }
 
 /* ── START ───────────────────────────────────────────────────────── */
-// Public data (clock, weather, currency) runs right away; group data only after login.
-updateTime(); setInterval(updateTime, 1000);
-updateWeather(); setInterval(updateWeather, 10 * 60 * 1000);
+// Public data (clock, weather, sky, currency, holidays) runs right away; group data only after login.
+const cities = initCities();
 updateCurrency(); setInterval(updateCurrency, 60 * 60 * 1000);
+loadTodayHolidays().then(map => cities.setHolidays(map)).catch(() => {});
+initPanels();
+onPanelOpen("map", () => initMap());
+onPanelOpen("holidays", () => initHolidays());
 
 function startData() {
-  CITIES.forEach(c => c.subscribe());
-  foodGallery.subscribe(); drinkGallery.subscribe();
+  cities.subscribePhotos();
+  initPresence();
+  initQuiz();
+  onPanelOpen("food", () => foodGallery.subscribe());
+  onPanelOpen("drink", () => drinkGallery.subscribe());
   onValue(ref(db, "films"), snap => {
     const d = snap.val() || {};
     allFilms = Object.keys(d).map(k => ({ id: k, ...d[k] })).sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
     renderFilms(); renderWheel();
+    $("films-meta").textContent = `${allFilms.length} film`;
   });
   onValue(ref(db, "calendar_events"), snap => {
     evData = snap.val() || {};

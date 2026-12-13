@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.webmanifest"/>
 <link rel="preconnect" href="https://fonts.googleapis.com"/>
 <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet"/>
-<link rel="stylesheet" href="css/style.css?v=4"/>
+<link rel="stylesheet" href="css/style.css?v=5"/>
 </head>
 <body data-tab="home">
 
@@ -80,72 +80,111 @@
 
 <div id="app-layout">
   <div id="left-panel">
-    <div class="widget" data-view="cal">
-      <div class="widget-title">📅 Takvim</div>
-      <div id="today-events-preview">
-        <div class="tev-title">📌 Bugün</div>
-        <div id="today-events-list"></div>
+    <details class="panel widget" data-panel="calendar" data-view="cal" data-default-open>
+      <summary><span class="p-title">📅 Takvim</span><span class="p-meta" id="cal-meta"></span></summary>
+      <div class="p-body">
+        <div id="today-events-preview">
+          <div class="tev-title">📌 Bugün</div>
+          <div id="today-events-list"></div>
+        </div>
+        <div class="cal-nav">
+          <button class="cal-nav-btn" id="cal-prev" aria-label="Önceki ay">❮</button>
+          <span id="cal-my">…</span>
+          <button class="cal-nav-btn" id="cal-next" aria-label="Sonraki ay">❯</button>
+        </div>
+        <div class="cal-days-hdr"><div>Pzt</div><div>Sal</div><div>Çar</div><div>Per</div><div>Cum</div><div>Cmt</div><div>Paz</div></div>
+        <div class="cal-grid" id="cal-grid"></div>
       </div>
-      <div class="cal-nav">
-        <button class="cal-nav-btn" id="cal-prev" aria-label="Önceki ay">❮</button>
-        <span id="cal-my">…</span>
-        <button class="cal-nav-btn" id="cal-next" aria-label="Sonraki ay">❯</button>
-      </div>
-      <div class="cal-days-hdr"><div>Pzt</div><div>Sal</div><div>Çar</div><div>Per</div><div>Cum</div><div>Cmt</div><div>Paz</div></div>
-      <div class="cal-grid" id="cal-grid"></div>
-    </div>
+    </details>
   </div>
 
   <div id="main-content" data-view="home">
     <h1>🌍 Fortunately</h1>
-    <div id="cities"></div>
+    <div id="presence-strip" aria-label="Kim ne zaman buradaydı"></div>
 
-    <div class="section">
-      <div class="section-hdr">
-        <h2>📸 Yerel Lezzetler</h2>
-        <label class="upload-btn">📷 Yükle<input type="file" id="food-in" hidden accept="image/*"></label>
+    <details class="panel section" data-panel="cities" data-default-open>
+      <summary><span class="p-title">🏙️ Şehirler</span><span class="p-meta">saat · hava · gökyüzü</span></summary>
+      <div class="p-body"><div id="cities"></div></div>
+    </details>
+
+    <details class="panel section" data-panel="quiz" data-default-open>
+      <summary><span class="p-title">❓ Günün Sorusu</span><span class="p-meta" id="quiz-meta"></span></summary>
+      <div class="p-body" id="quiz-body"><p class="qz-note">Yükleniyor…</p></div>
+    </details>
+
+    <details class="panel section" data-panel="map">
+      <summary><span class="p-title">🗺️ Harita</span><span class="p-meta">çizgiye tıkla, mesafeyi gör</span></summary>
+      <div class="p-body"><div id="world-map"></div></div>
+    </details>
+
+    <details class="panel section" data-panel="holidays">
+      <summary><span class="p-title">🎉 Resmi Tatiller</span><span class="p-meta" id="holidays-meta">şehir şehir yıllık takvim</span></summary>
+      <div class="p-body">
+        <div class="chip-row" id="hol-cities"></div>
+        <div class="hol-bar">
+          <button class="cal-nav-btn" id="hol-prev" aria-label="Önceki yıl">❮</button>
+          <strong id="hol-year"></strong>
+          <button class="cal-nav-btn" id="hol-next" aria-label="Sonraki yıl">❯</button>
+          <span class="hol-next-info" id="hol-next-info"></span>
+        </div>
+        <p class="hol-pick" id="hol-pick" aria-live="polite"></p>
+        <div class="hol-grid" id="hol-grid"></div>
+        <details class="hol-list-wrap"><summary>Liste olarak göster</summary><div id="hol-list"></div></details>
+        <p class="hol-src">Kaynak: Nager.Date · dini bayram tarihleri tahminidir.</p>
       </div>
-      <div class="gallery-grid" id="food-gallery"></div>
-      <button class="load-more-btn" id="food-more" style="display:none">Daha fazla ↓</button>
-    </div>
-    <div class="section">
-      <div class="section-hdr">
-        <h2>🍹 İçecekler</h2>
-        <label class="upload-btn">🍷 Yükle<input type="file" id="drink-in" hidden accept="image/*"></label>
+    </details>
+
+    <details class="panel section" data-panel="food">
+      <summary><span class="p-title">📸 Yerel Lezzetler</span><span class="p-meta">en yeniler</span></summary>
+      <div class="p-body">
+        <div class="p-actions"><label class="upload-btn">📷 Fotoğraf yükle<input type="file" id="food-in" hidden accept="image/*"></label></div>
+        <div class="gallery-grid" id="food-gallery"></div>
+        <button class="load-more-btn" id="food-more" style="display:none">Daha fazla ↓</button>
       </div>
-      <div class="gallery-grid" id="drink-gallery"></div>
-      <button class="load-more-btn" id="drink-more" style="display:none">Daha fazla ↓</button>
-    </div>
+    </details>
+
+    <details class="panel section" data-panel="drink">
+      <summary><span class="p-title">🍹 İçecekler</span><span class="p-meta">en yeniler</span></summary>
+      <div class="p-body">
+        <div class="p-actions"><label class="upload-btn">🍷 Fotoğraf yükle<input type="file" id="drink-in" hidden accept="image/*"></label></div>
+        <div class="gallery-grid" id="drink-gallery"></div>
+        <button class="load-more-btn" id="drink-more" style="display:none">Daha fazla ↓</button>
+      </div>
+    </details>
   </div>
 
   <div id="right-panel">
-    <div class="widget" data-view="films">
-      <div class="widget-title">🎬 İzleme Listesi</div>
-      <div class="film-inputs">
-        <input type="url" id="film-url" class="film-inp" placeholder="Letterboxd / IMDb linki…">
-        <div class="star-row">
-          <label>Puan:</label>
-          <div class="star-picker" id="stars-film"></div>
-          <span class="star-val" id="starval-film">—</span>
-          <button id="film-add" class="upload-btn" style="padding:0 14px;margin-left:auto" aria-label="Film ekle">+</button>
+    <details class="panel widget" data-panel="films" data-view="films" data-default-open>
+      <summary><span class="p-title">🎬 İzleme Listesi</span><span class="p-meta" id="films-meta"></span></summary>
+      <div class="p-body">
+        <div class="film-inputs">
+          <input type="url" id="film-url" class="film-inp" placeholder="Letterboxd / IMDb linki…">
+          <div class="star-row">
+            <label>Puan:</label>
+            <div class="star-picker" id="stars-film"></div>
+            <span class="star-val" id="starval-film">—</span>
+            <button id="film-add" class="upload-btn" style="padding:0 14px;margin-left:auto" aria-label="Film ekle">+</button>
+          </div>
         </div>
+        <div class="film-list-inner" id="film-list"></div>
       </div>
-      <div class="film-list-inner" id="film-list"></div>
-    </div>
+    </details>
 
-    <div class="widget" data-view="wheel">
-      <div class="widget-title">🎰 Bu Gece Ne İzlesek?</div>
-      <p style="font-size:.75rem;color:var(--text-muted);margin-bottom:16px;line-height:1.4">Arkadaşlarının eklediği filmlerden rastgele seçer. Senin filmlerin hariç!</p>
-      <div class="wheel-container">
-        <div class="wheel-no-film" id="wheel-no-film" style="display:none">Başkalarının eklediği film yok 😢</div>
-        <div class="wheel-outer" id="wheel-outer">
-          <div class="wheel-pointer">▼</div>
-          <canvas class="wheel-canvas" id="wheel-canvas" width="230" height="230"></canvas>
+    <details class="panel widget" data-panel="wheel" data-view="wheel">
+      <summary><span class="p-title">🎰 Bu Gece Ne İzlesek?</span></summary>
+      <div class="p-body">
+        <p style="font-size:.75rem;color:var(--text-muted);margin-bottom:16px;line-height:1.4">Arkadaşlarının eklediği filmlerden rastgele seçer. Senin filmlerin hariç!</p>
+        <div class="wheel-container">
+          <div class="wheel-no-film" id="wheel-no-film" style="display:none">Başkalarının eklediği film yok 😢</div>
+          <div class="wheel-outer" id="wheel-outer">
+            <div class="wheel-pointer">▼</div>
+            <canvas class="wheel-canvas" id="wheel-canvas" width="230" height="230"></canvas>
+          </div>
+          <button class="wheel-spin-btn" id="wheel-spin-btn">🎲 Çevir!</button>
+          <div class="wheel-result" id="wheel-result"></div>
         </div>
-        <button class="wheel-spin-btn" id="wheel-spin-btn">🎲 Çevir!</button>
-        <div class="wheel-result" id="wheel-result"></div>
       </div>
-    </div>
+    </details>
   </div>
 </div>
 
@@ -156,6 +195,6 @@
   <button class="tab" data-tab="wheel"><span>🎰</span>Çark</button>
 </nav>
 
-<script type="module" src="js/app.js?v=4"></script>
+<script type="module" src="js/app.js?v=5"></script>
 </body>
 </html>

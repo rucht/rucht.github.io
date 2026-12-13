@@ -4,7 +4,6 @@
       ".read": false,
       ".write": false
     },
-
     "names": {
       ".read": "auth != null",
       "$name": {
@@ -12,7 +11,6 @@
         ".validate": "newData.isString() && newData.val() === auth.uid && newData.parent().parent().child('members').child(auth.uid).child('name').val() === $name"
       }
     },
-
     "members": {
       "$uid": {
         ".read": "auth != null && auth.uid === $uid",
@@ -20,7 +18,6 @@
         ".validate": "newData.hasChildren(['name', 'code']) && newData.child('code').val() === root.child('config').child('inviteCode').val() && newData.parent().parent().child('names').child(newData.child('name').val()).val() === auth.uid"
       }
     },
-
     "cities": {
       ".read": "auth != null && root.child('members').child(auth.uid).child('name').exists()",
       "$city": {
@@ -30,7 +27,6 @@
         }
       }
     },
-
     "foods": {
       ".read": "auth != null && root.child('members').child(auth.uid).child('name').exists()",
       "$id": {
@@ -41,7 +37,6 @@
         }
       }
     },
-
     "drinks": {
       ".read": "auth != null && root.child('members').child(auth.uid).child('name').exists()",
       "$id": {
@@ -52,14 +47,12 @@
         }
       }
     },
-
     "photos_full": {
       "$id": {
         ".read": "auth != null && root.child('members').child(auth.uid).child('name').exists()",
         ".write": "auth != null && ((!data.exists() && newData.child('uploader').val() === root.child('members').child(auth.uid).child('name').val()) || (data.exists() && !newData.exists() && data.child('uploader').val() === root.child('members').child(auth.uid).child('name').val()))"
       }
     },
-
     "films": {
       ".read": "auth != null && root.child('members').child(auth.uid).child('name').exists()",
       "$id": {
@@ -67,13 +60,28 @@
         ".validate": "!newData.exists() || (newData.child('url').isString() && newData.child('url').val().beginsWith('https://'))"
       }
     },
-
     "calendar_events": {
       ".read": "auth != null && root.child('members').child(auth.uid).child('name').exists()",
       "$date": {
         "$id": {
           ".write": "auth != null && ((!data.exists() && newData.child('uploader').val() === root.child('members').child(auth.uid).child('name').val()) || (data.exists() && !newData.exists() && (data.child('uploader').val() === root.child('members').child(auth.uid).child('name').val() || !data.child('uploader').exists())))",
           ".validate": "newData.child('desc').isString() && newData.child('desc').val().length <= 200"
+        }
+      }
+    },
+    "presence": {
+      ".read": "auth != null && root.child('members').child(auth.uid).child('name').exists()",
+      "$name": {
+        ".write": "auth != null && root.child('members').child(auth.uid).child('name').exists() && $name === root.child('members').child(auth.uid).child('name').val()",
+        ".validate": "newData.hasChildren(['lastSeen']) && newData.child('lastSeen').isNumber() && newData.child('lastSeen').val() <= now && (!newData.child('online').exists() || newData.child('online').isBoolean())"
+      }
+    },
+    "quiz": {
+      ".read": "auth != null && root.child('members').child(auth.uid).child('name').exists()",
+      "$day": {
+        "$name": {
+          ".write": "auth != null && root.child('members').child(auth.uid).child('name').exists() && $name === root.child('members').child(auth.uid).child('name').val() && !data.exists() && $day.matches(/^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]$/)",
+          ".validate": "newData.hasChildren(['a', 't']) && newData.child('a').isNumber() && newData.child('a').val() >= 0 && newData.child('a').val() <= 3 && newData.child('t').val() === now"
         }
       }
     }
