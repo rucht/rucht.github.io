@@ -421,3 +421,12 @@ body{padding-top:calc(90px + env(safe-area-inset-top))}
   .hm-grid{font-size:.68rem}
   .hm-d{padding:4px 0}
 }
+
+/* ── QUIZ v2: two questions + instant results ── */
+.qz-result{font-size:1.15rem;font-weight:800;text-align:center;margin:2px 0 12px}
+.qz-review + .qz-review{margin-top:14px;padding-top:12px;border-top:1px dashed var(--card-border)}
+.qz-mini{font-size:.7rem;font-weight:700;color:var(--accent);text-transform:uppercase;letter-spacing:.4px;margin-bottom:4px}
+.qz-q.small{font-size:.95rem;margin-bottom:8px}
+.qz-opt.wrong{border-color:#ef4444;background:rgba(239,68,68,.12)}
+.qz-opt.wrong .qz-letter{background:#ef4444;color:#fff}
+.qz-today{font-size:.7rem;font-weight:700;color:#16a34a}

@@ -76,12 +76,14 @@
         ".validate": "newData.hasChildren(['lastSeen']) && newData.child('lastSeen').isNumber() && newData.child('lastSeen').val() <= now && (!newData.child('online').exists() || newData.child('online').isBoolean())"
       }
     },
-    "quiz": {
+    "trivia": {
       ".read": "auth != null && root.child('members').child(auth.uid).child('name').exists()",
       "$day": {
         "$name": {
-          ".write": "auth != null && root.child('members').child(auth.uid).child('name').exists() && $name === root.child('members').child(auth.uid).child('name').val() && !data.exists() && $day.matches(/^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]$/)",
-          ".validate": "newData.hasChildren(['a', 't']) && newData.child('a').isNumber() && newData.child('a').val() >= 0 && newData.child('a').val() <= 3 && newData.child('t').val() === now"
+          "$qi": {
+            ".write": "auth != null && root.child('members').child(auth.uid).child('name').exists() && $name === root.child('members').child(auth.uid).child('name').val() && !data.exists() && ($qi === '0' || $qi === '1') && $day.matches(/^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]$/)",
+            ".validate": "newData.hasChildren(['a', 't']) && newData.child('a').isNumber() && newData.child('a').val() >= 0 && newData.child('a').val() <= 3 && newData.child('t').val() === now"
+          }
         }
       }
     }
