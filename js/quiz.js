@@ -2,9 +2,9 @@
 // As soon as someone has answered both, they see the correct answers, what everyone picked,
 // and the scoreboard updates right away. Answers live in the database under trivia/<day>/<name>/<0|1>.
 import { ref, onValue, set, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-database.js";
-import { db, $, el, badge, toast, errMsg, state, trDayKey, USERS } from "./core.js?v=13";
-import { QUESTIONS } from "./quiz-data.js?v=13";
-import { QUESTIONS as QUESTIONS_V1 } from "./quiz-data-v1.js?v=13";
+import { db, $, el, badge, toast, errMsg, state, trDayKey, USERS } from "./core.js?v=14";
+import { QUESTIONS } from "./quiz-data.js?v=14";
+import { QUESTIONS as QUESTIONS_V1 } from "./quiz-data-v1.js?v=14";
 
 const START = "2026-12-13";            // first day of this question set
 const PER_DAY = 2;
@@ -19,7 +19,11 @@ const dayNum = key => Math.round((Date.parse(key + "T00:00:00Z") - Date.parse(ST
 const dayEnd = key => Date.parse(key + "T00:00:00Z") + 864e5 - TR_OFFSET;   // midnight, Turkey time
 // Question sets. Set 1 was played 13–15 Dec 2026 (kept unchanged so saved answers still match);
 // set 2 (harder, Kim Milyoner 100–250k level) starts on NEW_SET_START.
-const NEW_SET_START = "2026-12-16";
+const NEW_SET_START = "2026-12-15";
+// 15 Dec was first played with set-1 questions and then switched to set 2 the same evening.
+// Answers given before the switch are ignored (no points, and they don't block the new questions).
+const RESETS = { "2026-12-15": Date.parse("2026-12-14T21:22:00Z") };
+const afterReset = (a, key) => !(RESETS[key] && a && typeof a.t === "number" && a.t < RESETS[key]);
 
 // Balanced order: the two questions of a day always come from different categories, and a category
 // is not repeated on the next day (it waits at least 3 questions). Categories are picked at random,
@@ -68,7 +72,7 @@ export function questionsFor(key) {
 }
 
 let data = {}, started = false, picked = null;
-const valid = (a, key) => a && typeof a.a === "number" && typeof a.t === "number" && a.t < dayEnd(key);
+const valid = (a, key) => a && typeof a.a === "number" && typeof a.t === "number" && a.t < dayEnd(key) && afterReset(a, key);
 
 export function initQuiz() {
   if (started) return; started = true;
@@ -113,7 +117,14 @@ function render() {
   const box = $("quiz-body"); if (!box || !state.me) return;
   box.innerHTML = "";
   const today = trDayKey(), qs = questionsFor(today);
-  const todayData = data[today] || {}, mine = todayData[state.me.name] || {};
+  // drop answers that were given before a reset of this day
+  const todayData = {};
+  Object.entries(data[today] || {}).forEach(([n, ans]) => {
+    const kept = {};
+    [0, 1].forEach(i => { if (ans?.[i] != null && afterReset(ans[i], today)) kept[i] = ans[i]; });
+    if (Object.keys(kept).length) todayData[n] = kept;
+  });
+  const mine = todayData[state.me.name] || {};
   const next = [0, 1].find(i => mine[i] == null);          // index of the question still to answer
   const done = next === undefined;
 
