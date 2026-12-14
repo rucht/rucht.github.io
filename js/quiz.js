@@ -2,8 +2,9 @@
 // As soon as someone has answered both, they see the correct answers, what everyone picked,
 // and the scoreboard updates right away. Answers live in the database under trivia/<day>/<name>/<0|1>.
 import { ref, onValue, set, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-database.js";
-import { db, $, el, badge, toast, errMsg, state, trDayKey, USERS } from "./core.js?v=12";
-import { QUESTIONS } from "./quiz-data.js?v=12";
+import { db, $, el, badge, toast, errMsg, state, trDayKey, USERS } from "./core.js?v=13";
+import { QUESTIONS } from "./quiz-data.js?v=13";
+import { QUESTIONS as QUESTIONS_V1 } from "./quiz-data-v1.js?v=13";
 
 const START = "2026-12-13";            // first day of this question set
 const PER_DAY = 2;
@@ -16,19 +17,18 @@ function shuffled(arr, seed) { const a = arr.slice(), r = rng(seed); for (let i 
 
 const dayNum = key => Math.round((Date.parse(key + "T00:00:00Z") - Date.parse(START + "T00:00:00Z")) / 864e5);
 const dayEnd = key => Date.parse(key + "T00:00:00Z") + 864e5 - TR_OFFSET;   // midnight, Turkey time
-// The first FIXED_DAYS days were played with a plain random order; they stay exactly as they were
-// so saved answers keep matching their questions. From then on the order is balanced by category.
-const FIXED_DAYS = 2;
-const OLD_ORDER = shuffled(QUESTIONS.map((_, i) => i), 20261213);
+// Question sets. Set 1 was played 13–15 Dec 2026 (kept unchanged so saved answers still match);
+// set 2 (harder, Kim Milyoner 100–250k level) starts on NEW_SET_START.
+const NEW_SET_START = "2026-12-16";
 
 // Balanced order: the two questions of a day always come from different categories, and a category
-// is not repeated on the next day either (it waits at least 3 questions). Within each category the
-// questions are shuffled; categories are picked at random, weighted by how many questions they have left.
-function balancedOrder(exclude) {
+// is not repeated on the next day (it waits at least 3 questions). Categories are picked at random,
+// weighted by how many questions they have left.
+function balancedOrder(bank, exclude, seed) {
   const byCat = new Map();
-  shuffled(QUESTIONS.map((_, i) => i), 777).forEach(i => {
+  shuffled(bank.map((_, i) => i), seed).forEach(i => {
     if (exclude.has(i)) return;
-    const c = QUESTIONS[i][0];
+    const c = bank[i][0];
     if (!byCat.has(c)) byCat.set(c, []);
     byCat.get(c).push(i);
   });
@@ -38,7 +38,6 @@ function balancedOrder(exclude) {
     const all = [...byCat.entries()].filter(([, a]) => a.length).sort((a, b) => a[0].localeCompare(b[0]));
     const fresh = all.filter(([c]) => !recent.includes(c));
     const pool = fresh.length ? fresh : all;
-    // random pick, weighted by questions left, so big categories don't run out last but still vary
     let x = r() * pool.reduce((n, [, a]) => n + a.length, 0), pick = pool[pool.length - 1];
     for (const e of pool) { x -= e[1].length; if (x < 0) { pick = e; break; } }
     order.push(pick[1].shift()); left--;
@@ -46,17 +45,26 @@ function balancedOrder(exclude) {
   }
   return order;
 }
-const PLAYED = new Set(OLD_ORDER.slice(0, FIXED_DAYS * PER_DAY));
-const ORDER = [...OLD_ORDER.slice(0, FIXED_DAYS * PER_DAY), ...balancedOrder(PLAYED)];
+
+// Set 1, exactly as it was played: 13–14 Dec in random order, 15 Dec from the balanced order.
+const V1_RANDOM = shuffled(QUESTIONS_V1.map((_, i) => i), 20261213);
+const V1_ORDER = [...V1_RANDOM.slice(0, 4), ...balancedOrder(QUESTIONS_V1, new Set(V1_RANDOM.slice(0, 4)), 777)];
+// Set 2
+const V2_ORDER = balancedOrder(QUESTIONS, new Set(), 2026121601);
+
+function makeQuestion(bank, idx, slot) {
+  const [cat, q, ...opts] = bank[idx];
+  const perm = shuffled([0, 1, 2, 3], 7919 * (slot + 1));
+  return { cat, q, options: perm.map(i => opts[i]), correct: perm.indexOf(0) };
+}
 
 export function questionsFor(key) {
-  const n = dayNum(key), N = QUESTIONS.length;
-  return Array.from({ length: PER_DAY }, (_, k) => {
-    const slot = n * PER_DAY + k;
-    const [cat, q, ...opts] = QUESTIONS[ORDER[((slot % N) + N) % N]];
-    const perm = shuffled([0, 1, 2, 3], 7919 * (slot + 1));
-    return { cat, q, options: perm.map(i => opts[i]), correct: perm.indexOf(0) };
-  });
+  const n = dayNum(key);
+  if (key < NEW_SET_START) {
+    return Array.from({ length: PER_DAY }, (_, k) => { const slot = n * PER_DAY + k; return makeQuestion(QUESTIONS_V1, V1_ORDER[slot % V1_ORDER.length], slot); });
+  }
+  const m = dayNum(key) - dayNum(NEW_SET_START), N = V2_ORDER.length;
+  return Array.from({ length: PER_DAY }, (_, k) => { const slot = m * PER_DAY + k; return makeQuestion(QUESTIONS, V2_ORDER[slot % N], slot + 100000); });
 }
 
 let data = {}, started = false, picked = null;

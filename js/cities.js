@@ -1,9 +1,9 @@
 // City cards: photo, local time, weather and a "living sky" that follows the real time of day
 // in each city (dawn, day, golden hour, dusk, night) with stars, rain, snow and storms.
 import { ref, onValue, update } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-database.js";
-import { db, $, el, safeImg, toast, errMsg, resizeToDataUrl, fetchWithTimeout, state } from "./core.js?v=12";
-import { CITIES } from "./config.js?v=12";
-import { openCam } from "./cams.js?v=12";
+import { db, $, el, safeImg, toast, errMsg, resizeToDataUrl, fetchWithTimeout, state } from "./core.js?v=13";
+import { CITIES } from "./config.js?v=13";
+import { openCam } from "./cams.js?v=13";
 
 const WX = { 0: "☀️ Açık", 1: "🌤 Az bulutlu", 2: "⛅ Parçalı bulutlu", 3: "☁️ Kapalı", 45: "🌫 Sis", 48: "🌫 Kırağılı sis",
   51: "🌦 Çisenti", 53: "🌦 Çisenti", 55: "🌦 Yoğun çisenti", 56: "🌧 Donan çisenti", 57: "🌧 Donan çisenti",
