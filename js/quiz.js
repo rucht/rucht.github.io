@@ -2,8 +2,8 @@
 // As soon as someone has answered both, they see the correct answers, what everyone picked,
 // and the scoreboard updates right away. Answers live in the database under trivia/<day>/<name>/<0|1>.
 import { ref, onValue, set, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-database.js";
-import { db, $, el, badge, toast, errMsg, state, trDayKey, USERS } from "./core.js?v=11";
-import { QUESTIONS } from "./quiz-data.js?v=11";
+import { db, $, el, badge, toast, errMsg, state, trDayKey, USERS } from "./core.js?v=12";
+import { QUESTIONS } from "./quiz-data.js?v=12";
 
 const START = "2026-12-13";            // first day of this question set
 const PER_DAY = 2;
@@ -16,7 +16,38 @@ function shuffled(arr, seed) { const a = arr.slice(), r = rng(seed); for (let i 
 
 const dayNum = key => Math.round((Date.parse(key + "T00:00:00Z") - Date.parse(START + "T00:00:00Z")) / 864e5);
 const dayEnd = key => Date.parse(key + "T00:00:00Z") + 864e5 - TR_OFFSET;   // midnight, Turkey time
-const ORDER = shuffled(QUESTIONS.map((_, i) => i), 20261213);
+// The first FIXED_DAYS days were played with a plain random order; they stay exactly as they were
+// so saved answers keep matching their questions. From then on the order is balanced by category.
+const FIXED_DAYS = 2;
+const OLD_ORDER = shuffled(QUESTIONS.map((_, i) => i), 20261213);
+
+// Balanced order: the two questions of a day always come from different categories, and a category
+// is not repeated on the next day either (it waits at least 3 questions). Within each category the
+// questions are shuffled; categories are picked at random, weighted by how many questions they have left.
+function balancedOrder(exclude) {
+  const byCat = new Map();
+  shuffled(QUESTIONS.map((_, i) => i), 777).forEach(i => {
+    if (exclude.has(i)) return;
+    const c = QUESTIONS[i][0];
+    if (!byCat.has(c)) byCat.set(c, []);
+    byCat.get(c).push(i);
+  });
+  const order = [], recent = [], r = rng(4242);
+  let left = [...byCat.values()].reduce((n, a) => n + a.length, 0);
+  while (left > 0) {
+    const all = [...byCat.entries()].filter(([, a]) => a.length).sort((a, b) => a[0].localeCompare(b[0]));
+    const fresh = all.filter(([c]) => !recent.includes(c));
+    const pool = fresh.length ? fresh : all;
+    // random pick, weighted by questions left, so big categories don't run out last but still vary
+    let x = r() * pool.reduce((n, [, a]) => n + a.length, 0), pick = pool[pool.length - 1];
+    for (const e of pool) { x -= e[1].length; if (x < 0) { pick = e; break; } }
+    order.push(pick[1].shift()); left--;
+    recent.push(pick[0]); if (recent.length > 3) recent.shift();
+  }
+  return order;
+}
+const PLAYED = new Set(OLD_ORDER.slice(0, FIXED_DAYS * PER_DAY));
+const ORDER = [...OLD_ORDER.slice(0, FIXED_DAYS * PER_DAY), ...balancedOrder(PLAYED)];
 
 export function questionsFor(key) {
   const n = dayNum(key), N = QUESTIONS.length;
