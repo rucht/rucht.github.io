@@ -3,13 +3,13 @@ import { ref, onValue, get, push, update, remove, runTransaction, query, limitTo
 import { GoogleAuthProvider, signInWithPopup, onAuthStateChanged, signOut }
   from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
 import { db, auth, $, el, PLACEHOLDER, safeUrl, safeImg, userInfo, badge, toast, confirm2, resizeToDataUrl,
-  fetchWithTimeout, errMsg, state, canDelete, dayKey, USERS } from "./core.js?v=15";
-import { initCities } from "./cities.js?v=15";
-import { initPresence, renderPresence } from "./presence.js?v=15";
-import { initQuiz } from "./quiz.js?v=15";
-import { initMap } from "./map.js?v=15";
-import { initHolidays, loadTodayHolidays } from "./holidays.js?v=15";
-import { initPanels, onPanelOpen } from "./panels.js?v=15";
+  fetchWithTimeout, errMsg, state, canDelete, dayKey, USERS } from "./core.js?v=16";
+import { initCities } from "./cities.js?v=16";
+import { initPresence, renderPresence } from "./presence.js?v=16";
+import { initQuiz } from "./quiz.js?v=16";
+import { initMap } from "./map.js?v=16";
+import { initHolidays, loadTodayHolidays } from "./holidays.js?v=16";
+import { initPanels, onPanelOpen } from "./panels.js?v=16";
 
 /* ── THEME ───────────────────────────────────────────────────────── */
 const themeBtn = $("theme-btn");
@@ -203,11 +203,11 @@ function inList(f) {
   return allFilms.find(x => (f.tt && (x.tt === f.tt || (x.url || "").includes(f.tt))) || (f.url && x.url === f.url) ||
     (normT(x.title) && normT(x.title) === normT(f.title) && (!f.year || !x.year || String(x.year) === String(f.year))));
 }
-function posterBox(src, cls) {
+function posterBox(src, cls, eager) {
   const box = el("div", cls);
   const img = safeImg(src);
   if (img && img.startsWith("https://") && !img.includes("placehold.co")) {
-    const i = el("img"); i.alt = ""; i.loading = "lazy"; i.src = img;
+    const i = el("img"); i.alt = ""; if (!eager) i.loading = "lazy"; i.src = img;
     i.onerror = () => { i.remove(); box.classList.add("noimg"); };
     box.appendChild(i);
   } else box.classList.add("noimg");
@@ -222,12 +222,12 @@ async function wdSearch(q) {
   for (const h of [...en, ...tr]) if (!seen.has(h.id)) { seen.add(h.id); hits.push(h); }
   if (!hits.length) return [];
   const ids = hits.slice(0, 40).map(h => h.id);
-  const e = await fetchWithTimeout(WD + `action=wbgetentities&props=claims|labels|sitelinks&languages=en|tr&sitefilter=enwiki&ids=${ids.join("|")}`).then(r => r.json());
+  const e = await fetchWithTimeout(WD + `action=wbgetentities&props=claims|labels|sitelinks&languages=en|mul|tr&sitefilter=enwiki&ids=${ids.join("|")}`).then(r => r.json());
   const films = [];
   for (const h of hits) {
     const x = e.entities?.[h.id], tt = x?.claims?.P345?.[0]?.mainsnak?.datavalue?.value;
     if (typeof tt !== "string" || !/^tt\d+$/.test(tt)) continue;
-    const en = x.labels?.en?.value, tr = x.labels?.tr?.value;
+    const en = x.labels?.en?.value || x.labels?.mul?.value || (h.display?.label?.language !== "tr" ? h.label : null), tr = x.labels?.tr?.value;
     films.push({
       tt, title: en || tr || h.label, alt: tr && en && normT(tr) !== normT(en) ? tr : "",
       year: (x.claims.P577?.[0]?.mainsnak?.datavalue?.value?.time || "").slice(1, 5),
@@ -258,7 +258,7 @@ function showResults(list, note) {
     info.appendChild(t);
     const sub = [f.alt, f.desc && !/^\d{4}$/.test(f.desc) ? f.desc : ""].filter(Boolean).join(" · ");
     if (sub) info.appendChild(el("div", "fr-sub", sub));
-    b.append(posterBox(f.img, f.link ? "fr-poster link" : "fr-poster"), info);
+    b.append(posterBox(f.img, f.link ? "fr-poster link" : "fr-poster", true), info);
     const dup = inList(f);
     if (dup) { b.classList.add("dup"); info.appendChild(el("div", "fr-dup", `✓ Listede · ${dup.uploader || "?"} ekledi`)); }
     b.addEventListener("click", () => choose(f));
@@ -316,7 +316,7 @@ async function choose(f) {
   }
   pick = f; pickRating = 0;
   hideResults(); fsearch.hidden = true; fpick.hidden = false;
-  const pb = $("fp-poster"); pb.replaceWith(Object.assign(posterBox(f.img, "fp-poster"), { id: "fp-poster" }));
+  const pb = $("fp-poster"); pb.replaceWith(Object.assign(posterBox(f.img, "fp-poster", true), { id: "fp-poster" }));
   $("fp-title").textContent = f.title + (f.year ? ` (${f.year})` : "");
   $("fp-sub").textContent = [f.alt, f.desc].filter(Boolean).join(" · ");
   paintRate(0);
