@@ -19,7 +19,7 @@
 <link rel="manifest" href="manifest.webmanifest"/>
 <link rel="preconnect" href="https://fonts.googleapis.com"/>
 <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet"/>
-<link rel="stylesheet" href="css/style.css?v=14"/>
+<link rel="stylesheet" href="css/style.css?v=15"/>
 </head>
 <body data-tab="home">
 
@@ -165,13 +165,29 @@
     <details class="panel widget" data-panel="films" data-view="films" data-default-open>
       <summary><span class="p-title">🎬 İzleme Listesi</span><span class="p-meta" id="films-meta"></span></summary>
       <div class="p-body">
-        <div class="film-inputs">
-          <input type="url" id="film-url" class="film-inp" placeholder="Letterboxd / IMDb linki…">
-          <div class="star-row">
-            <label>Puan:</label>
-            <div class="star-picker" id="stars-film"></div>
-            <span class="star-val" id="starval-film">—</span>
-            <button id="film-add" class="upload-btn" style="padding:0 14px;margin-left:auto" aria-label="Film ekle">+</button>
+        <div class="film-add">
+          <div class="film-search" id="film-search">
+            <span class="fs-icon" aria-hidden="true">🔍</span>
+            <input type="search" id="film-q" placeholder="Film ara… (Türkçe ya da İngilizce)" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search" aria-label="Film ara">
+            <span class="fs-spin" id="film-spin" hidden></span>
+          </div>
+          <div class="film-results" id="film-results" hidden></div>
+          <div class="film-pick" id="film-pick" hidden>
+            <div class="fp-top">
+              <div class="fp-poster" id="fp-poster"></div>
+              <div class="fp-info">
+                <div class="fp-title" id="fp-title"></div>
+                <div class="fp-sub" id="fp-sub"></div>
+              </div>
+            </div>
+            <div class="fp-rate">
+              <div class="fp-stars" id="fp-stars" role="radiogroup" aria-label="Puanın"></div>
+              <div class="fp-hint" id="fp-hint"></div>
+            </div>
+            <div class="fp-actions">
+              <button type="button" class="fp-cancel" id="fp-cancel">Vazgeç</button>
+              <button type="button" class="fp-add" id="fp-add">Listeye ekle</button>
+            </div>
           </div>
         </div>
         <div class="film-list-inner" id="film-list"></div>
@@ -203,6 +219,6 @@
   <button class="tab" data-tab="wheel"><span>🎰</span>Çark</button>
 </nav>
 
-<script type="module" src="js/app.js?v=14"></script>
+<script type="module" src="js/app.js?v=15"></script>
 </body>
 </html>

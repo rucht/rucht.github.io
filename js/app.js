@@ -3,13 +3,13 @@ import { ref, onValue, get, push, update, remove, runTransaction, query, limitTo
 import { GoogleAuthProvider, signInWithPopup, onAuthStateChanged, signOut }
   from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
 import { db, auth, $, el, PLACEHOLDER, safeUrl, safeImg, userInfo, badge, toast, confirm2, resizeToDataUrl,
-  fetchWithTimeout, errMsg, state, canDelete, dayKey, USERS } from "./core.js?v=14";
-import { initCities } from "./cities.js?v=14";
-import { initPresence, renderPresence } from "./presence.js?v=14";
-import { initQuiz } from "./quiz.js?v=14";
-import { initMap } from "./map.js?v=14";
-import { initHolidays, loadTodayHolidays } from "./holidays.js?v=14";
-import { initPanels, onPanelOpen } from "./panels.js?v=14";
+  fetchWithTimeout, errMsg, state, canDelete, dayKey, USERS } from "./core.js?v=15";
+import { initCities } from "./cities.js?v=15";
+import { initPresence, renderPresence } from "./presence.js?v=15";
+import { initQuiz } from "./quiz.js?v=15";
+import { initMap } from "./map.js?v=15";
+import { initHolidays, loadTodayHolidays } from "./holidays.js?v=15";
+import { initPanels, onPanelOpen } from "./panels.js?v=15";
 
 /* ── THEME ───────────────────────────────────────────────────────── */
 const themeBtn = $("theme-btn");
@@ -157,21 +157,6 @@ function enter(uid, name) {
   else { renderFilms(); renderWheel(); }
 }
 
-/* ── STAR PICKER ─────────────────────────────────────────────────── */
-let starRating = 0;
-const starBox = $("stars-film"), starVal = $("starval-film");
-function paintStars(v) {
-  [...starBox.children].forEach((b, i) => b.classList.toggle("on", i < v));
-  starVal.textContent = v > 0 ? v + " ★" : "—";
-}
-for (let s = 1; s <= 5; s++) {
-  const b = el("button", null, "★"); b.type = "button"; b.setAttribute("aria-label", `${s} yıldız`);
-  b.addEventListener("mouseenter", () => paintStars(s));
-  b.addEventListener("mouseleave", () => paintStars(starRating));
-  b.addEventListener("click", () => { starRating = starRating === s ? 0 : s; paintStars(starRating); });
-  starBox.appendChild(b);
-}
-
 /* ── FILM LOOKUP (no API keys needed) ────────────────────────────── */
 async function imdbMeta(tt) {
   // Wikidata knows the IMDb id → title + English Wikipedia article; the article gives the poster.
@@ -206,40 +191,181 @@ async function fetchFilmMeta(url) {
   return { title: String(meta.title).slice(0, 150), img: img && img.startsWith("https://") ? img : PLACEHOLDER };
 }
 
-$("film-url").addEventListener("keydown", e => { if (e.key === "Enter") $("film-add").click(); });
-$("film-add").addEventListener("click", async () => {
-  const urlEl = $("film-url"), btn = $("film-add");
-  let raw = urlEl.value.trim();
-  if (!raw) { toast("Link gir!", "wrn"); return; }
-  if (!/^https?:\/\//i.test(raw)) raw = "https://" + raw;
-  raw = raw.replace(/^http:\/\//i, "https://");
-  const url = safeUrl(raw);
-  if (!url) { toast("Geçersiz link", "err"); return; }
-  btn.textContent = "⏳"; btn.disabled = true;
+/* ── ADD A FILM: search by name (Wikidata) or paste a link ───────── */
+const WD = "https://www.wikidata.org/w/api.php?format=json&origin=*&";
+const fq = $("film-q"), fres = $("film-results"), fpick = $("film-pick"), fsearch = $("film-search"), fspin = $("film-spin");
+const RATE_TXT = ["Puan vermeden de ekleyebilirsin", "1 · Beğenmedim", "2 · İdare eder", "3 · İyi", "4 · Çok iyi", "5 · Muhteşem"];
+let pick = null, pickRating = 0, searchSeq = 0, searchTimer = null, results = [];
+
+const isLink = s => /^(https?:\/\/)?([\w-]+\.)+[a-z]{2,}\/\S*/i.test(s) && !/\s/.test(s);
+const normT = s => String(s || "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
+function inList(f) {
+  return allFilms.find(x => (f.tt && (x.tt === f.tt || (x.url || "").includes(f.tt))) || (f.url && x.url === f.url) ||
+    (normT(x.title) && normT(x.title) === normT(f.title) && (!f.year || !x.year || String(x.year) === String(f.year))));
+}
+function posterBox(src, cls) {
+  const box = el("div", cls);
+  const img = safeImg(src);
+  if (img && img.startsWith("https://") && !img.includes("placehold.co")) {
+    const i = el("img"); i.alt = ""; i.loading = "lazy"; i.src = img;
+    i.onerror = () => { i.remove(); box.classList.add("noimg"); };
+    box.appendChild(i);
+  } else box.classList.add("noimg");
+  return box;
+}
+
+async function wdSearch(q) {
+  const find = lang => fetchWithTimeout(WD + `action=wbsearchentities&type=item&limit=15&language=${lang}&uselang=en&search=${encodeURIComponent(q)}`)
+    .then(r => r.json()).then(d => d.search || []).catch(() => []);
+  const [en, tr] = await Promise.all([find("en"), find("tr")]);
+  const seen = new Set(), hits = [];
+  for (const h of [...en, ...tr]) if (!seen.has(h.id)) { seen.add(h.id); hits.push(h); }
+  if (!hits.length) return [];
+  const ids = hits.slice(0, 40).map(h => h.id);
+  const e = await fetchWithTimeout(WD + `action=wbgetentities&props=claims|labels|sitelinks&languages=en|tr&sitefilter=enwiki&ids=${ids.join("|")}`).then(r => r.json());
+  const films = [];
+  for (const h of hits) {
+    const x = e.entities?.[h.id], tt = x?.claims?.P345?.[0]?.mainsnak?.datavalue?.value;
+    if (typeof tt !== "string" || !/^tt\d+$/.test(tt)) continue;
+    const en = x.labels?.en?.value, tr = x.labels?.tr?.value;
+    films.push({
+      tt, title: en || tr || h.label, alt: tr && en && normT(tr) !== normT(en) ? tr : "",
+      year: (x.claims.P577?.[0]?.mainsnak?.datavalue?.value?.time || "").slice(1, 5),
+      desc: h.description || "", wiki: x.sitelinks?.enwiki?.title || null, img: null,
+      url: `https://letterboxd.com/imdb/${tt}/`,
+    });
+    if (films.length >= 6) break;
+  }
+  const titles = films.filter(f => f.wiki).map(f => f.wiki);
+  if (titles.length) {
+    try {
+      const p = (await fetchWithTimeout(`https://en.wikipedia.org/w/api.php?action=query&prop=pageimages&pithumbsize=200&pilicense=any&redirects=1&format=json&origin=*&titles=${encodeURIComponent(titles.join("|"))}`).then(r => r.json())).query || {};
+      const alias = {}; [...(p.normalized || []), ...(p.redirects || [])].forEach(n => alias[n.from] = n.to);
+      const img = {}; Object.values(p.pages || {}).forEach(pg => { if (pg.thumbnail) img[pg.title] = pg.thumbnail.source; });
+      films.forEach(f => { let t = f.wiki; for (let k = 0; k < 3 && alias[t]; k++) t = alias[t]; f.img = f.wiki ? img[t] || null : null; });
+    } catch {}
+  }
+  return films;
+}
+
+function showResults(list, note) {
+  results = list; fres.innerHTML = ""; fres.hidden = false;
+  if (note) fres.appendChild(el("div", "fr-note", note));
+  list.forEach(f => {
+    const b = el("button", "fr-item"); b.type = "button";
+    const info = el("div", "fr-info");
+    const t = el("div", "fr-title", f.title); if (f.year) t.appendChild(el("span", "fr-year", ` (${f.year})`));
+    info.appendChild(t);
+    const sub = [f.alt, f.desc && !/^\d{4}$/.test(f.desc) ? f.desc : ""].filter(Boolean).join(" · ");
+    if (sub) info.appendChild(el("div", "fr-sub", sub));
+    b.append(posterBox(f.img, f.link ? "fr-poster link" : "fr-poster"), info);
+    const dup = inList(f);
+    if (dup) { b.classList.add("dup"); info.appendChild(el("div", "fr-dup", `✓ Listede · ${dup.uploader || "?"} ekledi`)); }
+    b.addEventListener("click", () => choose(f));
+    fres.appendChild(b);
+  });
+}
+function hideResults() { fres.hidden = true; fres.innerHTML = ""; results = []; }
+
+async function runSearch() {
+  const q = fq.value.trim(), seq = ++searchSeq;
+  if (isLink(q)) {
+    let url = /^https?:\/\//i.test(q) ? q : "https://" + q;
+    url = safeUrl(url.replace(/^http:\/\//i, "https://"));
+    if (!url) { showResults([], "Bu link geçersiz görünüyor."); return; }
+    const tt = url.match(/imdb\.com\/(?:[a-z-]+\/)?title\/(tt\d+)/i)?.[1] || null;
+    showResults([{ link: true, url, tt, title: "Bu linki ekle", desc: url.replace(/^https:\/\/(www\.)?/, "").slice(0, 60) }]);
+    return;
+  }
+  if (q.length < 2) { hideResults(); return; }
+  fspin.hidden = false;
   try {
-    const meta = await fetchFilmMeta(url);
-    await push(ref(db, "films"), { url, title: meta.title, img: meta.img, rating: starRating || "?", timestamp: Date.now(), uploader: me.name, color: me.color });
-    toast("Film eklendi 🎬", "ok"); urlEl.value = ""; starRating = 0; paintStars(0);
+    const list = await wdSearch(q);
+    if (seq !== searchSeq) return;
+    showResults(list, list.length ? null : "Bulunamadı. Farklı yaz ya da Letterboxd/IMDb linkini yapıştır.");
+  } catch { if (seq === searchSeq) showResults([], "Arama şu an çalışmadı. Linki yapıştırarak ekleyebilirsin."); }
+  finally { if (seq === searchSeq) fspin.hidden = true; }
+}
+fq.addEventListener("input", () => { clearTimeout(searchTimer); searchTimer = setTimeout(runSearch, 350); });
+fq.addEventListener("keydown", e => {
+  if (e.key === "Enter") { e.preventDefault(); clearTimeout(searchTimer); if (results[0]) choose(results[0]); else runSearch(); }
+  if (e.key === "Escape") { fq.value = ""; hideResults(); }
+});
+
+const starsEl = $("fp-stars"), hintEl = $("fp-hint");
+function paintRate(v, preview) {
+  [...starsEl.children].forEach((b, i) => { b.classList.toggle("on", i < v); b.setAttribute("aria-checked", String(i + 1 === pickRating)); });
+  hintEl.textContent = RATE_TXT[v]; hintEl.classList.toggle("set", v > 0 && !preview);
+}
+for (let s = 1; s <= 5; s++) {
+  const b = el("button", null, "★"); b.type = "button"; b.setAttribute("role", "radio"); b.setAttribute("aria-label", `${s} yıldız`);
+  b.addEventListener("mouseenter", () => paintRate(s, true));
+  b.addEventListener("mouseleave", () => paintRate(pickRating));
+  b.addEventListener("click", () => { pickRating = pickRating === s ? 0 : s; paintRate(pickRating); });
+  starsEl.appendChild(b);
+}
+
+async function choose(f) {
+  const dup = inList(f);
+  if (dup) { toast(`Bu film zaten listede (${dup.uploader || "?"} ekledi)`, "wrn"); return; }
+  if (f.link) {
+    showResults([], "Film bilgisi alınıyor…");
+    const meta = await fetchFilmMeta(f.url);
+    f = { ...f, link: false, title: meta.title, img: meta.img, desc: "" };
+    if (inList(f)) { toast("Bu film zaten listede", "wrn"); hideResults(); return; }
+  }
+  pick = f; pickRating = 0;
+  hideResults(); fsearch.hidden = true; fpick.hidden = false;
+  const pb = $("fp-poster"); pb.replaceWith(Object.assign(posterBox(f.img, "fp-poster"), { id: "fp-poster" }));
+  $("fp-title").textContent = f.title + (f.year ? ` (${f.year})` : "");
+  $("fp-sub").textContent = [f.alt, f.desc].filter(Boolean).join(" · ");
+  paintRate(0);
+  starsEl.children[0].focus({ preventScroll: true });
+}
+function resetAdd() {
+  pick = null; pickRating = 0; fpick.hidden = true; fsearch.hidden = false; fq.value = ""; hideResults();
+}
+$("fp-cancel").addEventListener("click", () => { resetAdd(); fq.focus(); });
+$("fp-add").addEventListener("click", async () => {
+  if (!pick || !me) return;
+  const btn = $("fp-add"); btn.disabled = true; btn.textContent = "Ekleniyor…";
+  try {
+    const img = safeImg(pick.img);
+    const item = { url: pick.url, title: String(pick.title).slice(0, 150), rating: pickRating || "?", timestamp: Date.now(), uploader: me.name, color: me.color };
+    if (img && img.startsWith("https://") && !img.includes("placehold.co")) item.img = img;
+    if (pick.year) item.year = pick.year;
+    if (pick.tt) item.tt = pick.tt;
+    await push(ref(db, "films"), item);
+    toast(`${item.title} eklendi 🎬`, "ok"); resetAdd();
   } catch (e) { toast("Film eklenemedi: " + errMsg(e), "err"); }
-  finally { btn.textContent = "+"; btn.disabled = false; }
+  finally { btn.disabled = false; btn.textContent = "Listeye ekle"; }
 });
 
 let allFilms = [];
 
+function starLine(r) {
+  const n = Number(r), line = el("div", "film-stars");
+  if (!(n >= 1 && n <= 5)) { line.appendChild(el("span", "unrated", "Puansız")); return line; }
+  for (let i = 1; i <= 5; i++) line.appendChild(el("span", i <= n ? "on" : null, "★"));
+  return line;
+}
 function mkFilm(f) {
   const div = el("div", "film-item");
-  if (f.uploader) div.appendChild(badge(f.uploader, "ubadge"));
-  const img = el("img", "film-poster"); img.loading = "lazy"; img.alt = ""; img.src = safeImg(f.img) || PLACEHOLDER;
+  const href = safeUrl(f.url);
+  const poster = posterBox(f.img, "film-poster");
   const info = el("div", "film-info");
-  const t = el("div", "film-title-txt"), href = safeUrl(f.url);
-  if (href) { const a = el("a", null, f.title || "Film"); a.href = href; a.target = "_blank"; a.rel = "noopener noreferrer"; a.style.cssText = "color:inherit;text-decoration:none"; t.appendChild(a); }
-  else t.textContent = f.title || "Film";
-  info.append(t, el("div", "film-star", `⭐ ${f.rating ?? "?"}`));
-  div.append(img, info);
+  const t = el(href ? "a" : "div", "film-title-txt", f.title || "Film");
+  if (href) { t.href = href; t.target = "_blank"; t.rel = "noopener noreferrer"; }
+  if (f.year) t.appendChild(el("span", "film-year", ` ${f.year}`));
+  const meta = el("div", "film-meta");
+  if (f.uploader) meta.appendChild(badge(f.uploader, "fbadge"));
+  meta.appendChild(starLine(f.rating));
+  info.append(t, meta);
+  div.append(poster, info);
   if (canDelete(f)) {
-    const d = el("button", "del-film-btn", "×"); d.setAttribute("aria-label", "Filmi sil");
+    const d = el("button", "del-film-btn", "×"); d.setAttribute("aria-label", "Filmi sil"); d.title = "Sil";
     d.addEventListener("click", async () => {
-      if (!await confirm2("Bu filmi silmek istiyor musun?")) return;
+      if (!await confirm2(`“${f.title || "Film"}” listeden silinsin mi?`)) return;
       try { await remove(ref(db, `films/${f.id}`)); toast("Film silindi", "inf"); } catch (e) { toast("Silinemedi: " + errMsg(e), "err"); }
     });
     div.appendChild(d);
@@ -248,7 +374,7 @@ function mkFilm(f) {
 }
 function renderFilms() {
   const list = $("film-list"); list.innerHTML = "";
-  if (!allFilms.length) { list.appendChild(el("p", null, "Henüz film yok.")).style.cssText = "text-align:center;opacity:.6;font-size:.8rem"; return; }
+  if (!allFilms.length) { list.appendChild(el("p", "film-empty", "Henüz film yok. Yukarıdan ilk filmi ekle!")); return; }
   allFilms.forEach(f => list.appendChild(mkFilm(f)));
 }
 
@@ -292,9 +418,9 @@ function renderWheel() {
 }
 function showWinner(w) {
   const box = $("wheel-result"); box.innerHTML = ""; box.style.display = "block";
-  const img = el("img"); img.alt = ""; img.src = safeImg(w.img) || PLACEHOLDER;
+  const img = el("img"); img.alt = ""; img.src = safeImg(w.img) || PLACEHOLDER; img.onerror = () => { img.src = PLACEHOLDER; };
   const by = el("div", "wr-uploader", "Öneren: "); by.appendChild(el("strong", null, w.uploader || "?"));
-  box.append(img, el("div", "wr-title", w.title || "Film"), el("div", "wr-rating", `⭐ ${w.rating ?? "?"}`), by);
+  box.append(img, el("div", "wr-title", (w.title || "Film") + (w.year ? ` (${w.year})` : "")), el("div", "wr-rating", Number(w.rating) >= 1 ? "★".repeat(Number(w.rating)) : "Puansız"), by);
   const href = safeUrl(w.url);
   if (href) { const a = el("a", "wr-link", "Filme Git →"); a.href = href; a.target = "_blank"; a.rel = "noopener noreferrer"; box.appendChild(a); }
 }
