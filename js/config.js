@@ -34,3 +34,7 @@ export const CITIES = [
   { key: "Tucson",    country: "US", region: "US-AZ", name: "Tucson",    tz: "America/Phoenix",     lat: 32.2226, lon: -110.9747, img: commons("Tucson skyline.JPG"), cam: { type: "youtube", id: "XiP2ZZohPIc", label: "University of Arizona · Catalina Dağları" } },
   { key: "San Diego", country: "US", region: "US-CA", name: "San Diego", tz: "America/Los_Angeles", lat: 32.7157, lon: -117.1611, img: commons("San Diego downtown skyline.jpg"), cam: { type: "youtube", id: "edz0ux7JClE", label: "Şehir merkezi, körfez ve okyanus" } }
 ];
+
+// reCAPTCHA Enterprise site key (public) for Firebase App Check. Google requires App Check for the
+// AI features; it's loaded only when someone uses them.
+export const APP_CHECK_SITE_KEY = "";

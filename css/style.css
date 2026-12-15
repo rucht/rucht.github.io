@@ -616,3 +616,9 @@ body.dark .del-film-btn{background:rgba(255,255,255,.08)}
 .mp-by{margin-top:4px;font-size:.66rem;color:var(--text-muted);display:flex;align-items:center;gap:4px}
 .wheel-or{display:flex;align-items:center;gap:8px;margin:6px 0 10px;font-size:.7rem;color:var(--text-muted)}
 .wheel-or::before,.wheel-or::after{content:"";flex:1;height:1px;background:var(--card-border)}
+
+/* reCAPTCHA (App Check for the AI features) runs invisibly; its badge is replaced by the notice below */
+.grecaptcha-badge{visibility:hidden!important}
+.rc-note{font-size:.6rem;color:var(--text-muted);opacity:.8;line-height:1.35}
+.rc-note a{color:inherit}
+.lb-side .rc-note{color:#8d8073}

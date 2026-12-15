@@ -2,12 +2,22 @@
 // request through the project. Used for "Bu ne yemeği?" on photos and the mood-based film picker.
 import { getAI, getGenerativeModel, GoogleAIBackend, Schema }
   from "https://www.gstatic.com/firebasejs/13.5.1/firebase-ai.js";
+import { initializeAppCheck, ReCaptchaEnterpriseProvider }
+  from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app-check.js";
 import { app } from "./core.js?v=19";
+import { APP_CHECK_SITE_KEY } from "./config.js?v=19";
 
 // Stable model that also works on the free tier (no billing needed) after the project goes back to Spark.
 const MODELS = ["gemini-3.8-flash", "gemini-3.6-flash"];
 let ai = null;
-const getAi = () => (ai ||= getAI(app, { backend: new GoogleAIBackend() }));
+// Google only accepts AI requests that prove (via App Check + invisible reCAPTCHA) they come from this
+// site. Each AI request gets a fresh one-time token, so a copied token can't be reused elsewhere.
+function getAi() {
+  if (ai) return ai;
+  if (!APP_CHECK_SITE_KEY) throw new Error("App Check site key missing");
+  initializeAppCheck(app, { provider: new ReCaptchaEnterpriseProvider(APP_CHECK_SITE_KEY), isTokenAutoRefreshEnabled: false });
+  return (ai = getAI(app, { backend: new GoogleAIBackend(), useLimitedUseAppCheckTokens: true }));
+}
 
 async function generateJson(parts, schema, system) {
   let lastErr;
@@ -94,7 +104,7 @@ export function aiErrorText(e) {
   return aiErrorTextBase(s) + detail;
 }
 function aiErrorTextBase(s) {
-  if (/api.?key|not been used|disabled|PERMISSION|403|firebasevertexai|generativelanguage/i.test(s))
+  if (/app.?check|site key missing|api.?key|not been used|disabled|PERMISSION|40[13]|firebasevertexai|generativelanguage/i.test(s))
     return "Yapay zekâ henüz açılmamış (Firebase'de AI Logic kurulumu gerekiyor).";
   if (/quota|429|RESOURCE_EXHAUSTED/i.test(s)) return "Yapay zekâ şu an çok yoğun, biraz sonra tekrar dene.";
   if (/network|fetch|Failed to fetch/i.test(s)) return "Bağlantı hatası, tekrar dene.";
