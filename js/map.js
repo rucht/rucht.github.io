@@ -1,7 +1,7 @@
 // World map of everyone's cities. Faint dotted great-circle lines connect every pair;
 // clicking a line shows the distance, an approximate flight time and the time difference.
-import { $, el } from "./core.js?v=16";
-import { CITIES } from "./config.js?v=16";
+import { $, el } from "./core.js?v=17";
+import { CITIES } from "./config.js?v=17";
 
 let started = false, map = null, tiles = null;
 

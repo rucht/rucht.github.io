@@ -19,7 +19,7 @@
 <link rel="manifest" href="manifest.webmanifest"/>
 <link rel="preconnect" href="https://fonts.googleapis.com"/>
 <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet"/>
-<link rel="stylesheet" href="css/style.css?v=16"/>
+<link rel="stylesheet" href="css/style.css?v=17"/>
 </head>
 <body data-tab="home">
 
@@ -70,6 +70,7 @@
   </div>
   <div class="topbar-right">
     <button id="user-chip" title="Çıkış yap"></button>
+    <button class="icon-btn" id="push-btn" aria-label="Bildirimler" hidden>🔕</button>
     <button class="icon-btn" id="theme-btn" aria-label="Tema değiştir">🌙</button>
   </div>
 </div>
@@ -82,6 +83,26 @@
     <div style="display:flex;gap:8px">
       <input type="text" id="ev-desc" class="share-inp" placeholder="Etkinlik ekle…" maxlength="200" style="flex:1">
       <button id="ev-add" class="upload-btn" style="border-radius:14px;padding:0 18px" aria-label="Etkinlik ekle">+</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-wrap" id="push-modal">
+  <div class="modal-box push-box">
+    <button class="modal-close" id="push-close" aria-label="Kapat">×</button>
+    <div class="push-emoji">🔔</div>
+    <h3 id="push-title">Bildirimler</h3>
+    <p id="push-text"></p>
+    <ol id="push-ios" class="push-steps" hidden>
+      <li>Bu sayfayı <b>Safari</b>'de aç.</li>
+      <li>Alttaki <b>Paylaş</b> düğmesine <span class="ios-share" aria-hidden="true"></span> dokun.</li>
+      <li><b>Ana Ekrana Ekle</b>'yi seç.</li>
+      <li>Ana ekrandaki <b>Fortunately</b> simgesinden siteyi aç ve 🔕 düğmesine bas.</li>
+    </ol>
+    <div class="push-actions">
+      <button type="button" class="push-primary" id="push-on" hidden>Bildirimleri aç</button>
+      <button type="button" class="push-secondary" id="push-test" hidden>Deneme bildirimi gönder</button>
+      <button type="button" class="push-secondary" id="push-off" hidden>Bu cihazda kapat</button>
     </div>
   </div>
 </div>
@@ -108,6 +129,12 @@
 
   <div id="main-content" data-view="home">
     <h1>🌍 Fortunately</h1>
+    <div id="push-nudge" class="push-nudge" hidden>
+      <span class="pn-ico">🔔</span>
+      <span class="pn-txt">Arkadaşların yeni bir şey eklediğinde haber almak ister misin?</span>
+      <button type="button" id="push-nudge-open" class="pn-yes">Aç</button>
+      <button type="button" id="push-nudge-close" class="pn-no" aria-label="Şimdi değil">×</button>
+    </div>
     <div id="presence-strip" aria-label="Kim ne zaman buradaydı"></div>
 
     <details class="panel section" data-panel="cities" data-default-open>
@@ -219,6 +246,6 @@
   <button class="tab" data-tab="wheel"><span>🎰</span>Çark</button>
 </nav>
 
-<script type="module" src="js/app.js?v=16"></script>
+<script type="module" src="js/app.js?v=17"></script>
 </body>
 </html>

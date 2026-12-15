@@ -3,13 +3,15 @@ import { ref, onValue, get, push, update, remove, runTransaction, query, limitTo
 import { GoogleAuthProvider, signInWithPopup, onAuthStateChanged, signOut }
   from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
 import { db, auth, $, el, PLACEHOLDER, safeUrl, safeImg, userInfo, badge, toast, confirm2, resizeToDataUrl,
-  fetchWithTimeout, errMsg, state, canDelete, dayKey, USERS } from "./core.js?v=16";
-import { initCities } from "./cities.js?v=16";
-import { initPresence, renderPresence } from "./presence.js?v=16";
-import { initQuiz } from "./quiz.js?v=16";
-import { initMap } from "./map.js?v=16";
-import { initHolidays, loadTodayHolidays } from "./holidays.js?v=16";
-import { initPanels, onPanelOpen } from "./panels.js?v=16";
+  fetchWithTimeout, errMsg, state, canDelete, dayKey, USERS } from "./core.js?v=17";
+import { initCities } from "./cities.js?v=17";
+import { initPresence, renderPresence } from "./presence.js?v=17";
+import { initQuiz } from "./quiz.js?v=17";
+import { initMap } from "./map.js?v=17";
+import { initHolidays, loadTodayHolidays } from "./holidays.js?v=17";
+import { initPanels, onPanelOpen, openPanel } from "./panels.js?v=17";
+import { initActivity, addActivity, dropActivity, commit, isNew } from "./activity.js?v=17";
+import { initPush } from "./push.js?v=17";
 
 /* ── THEME ───────────────────────────────────────────────────────── */
 const themeBtn = $("theme-btn");
@@ -335,7 +337,9 @@ $("fp-add").addEventListener("click", async () => {
     if (img && img.startsWith("https://") && !img.includes("placehold.co")) item.img = img;
     if (pick.year) item.year = pick.year;
     if (pick.tt) item.tt = pick.tt;
-    await push(ref(db, "films"), item);
+    const id = push(ref(db, "films")).key, r = Number(item.rating);
+    await commit(addActivity({ [`films/${id}`]: item }, "film", id,
+      { text: item.title + (item.year ? ` (${item.year})` : "") + (r >= 1 ? " " + "★".repeat(r) : "") }));
     toast(`${item.title} eklendi 🎬`, "ok"); resetAdd();
   } catch (e) { toast("Film eklenemedi: " + errMsg(e), "err"); }
   finally { btn.disabled = false; btn.textContent = "Listeye ekle"; }
@@ -351,12 +355,14 @@ function starLine(r) {
 }
 function mkFilm(f) {
   const div = el("div", "film-item");
+  if (isNew("film", f)) div.classList.add("is-new");
   const href = safeUrl(f.url);
   const poster = posterBox(f.img, "film-poster");
   const info = el("div", "film-info");
   const t = el(href ? "a" : "div", "film-title-txt", f.title || "Film");
   if (href) { t.href = href; t.target = "_blank"; t.rel = "noopener noreferrer"; }
   if (f.year) t.appendChild(el("span", "film-year", ` ${f.year}`));
+  if (div.classList.contains("is-new")) t.prepend(el("span", "new-tag", "YENİ"));
   const meta = el("div", "film-meta");
   if (f.uploader) meta.appendChild(badge(f.uploader, "fbadge"));
   meta.appendChild(starLine(f.rating));
@@ -366,7 +372,7 @@ function mkFilm(f) {
     const d = el("button", "del-film-btn", "×"); d.setAttribute("aria-label", "Filmi sil"); d.title = "Sil";
     d.addEventListener("click", async () => {
       if (!await confirm2(`“${f.title || "Film"}” listeden silinsin mi?`)) return;
-      try { await remove(ref(db, `films/${f.id}`)); toast("Film silindi", "inf"); } catch (e) { toast("Silinemedi: " + errMsg(e), "err"); }
+      try { await commit(dropActivity({ [`films/${f.id}`]: null }, f.id)); toast("Film silindi", "inf"); } catch (e) { toast("Silinemedi: " + errMsg(e), "err"); }
     });
     div.appendChild(d);
   }
@@ -493,7 +499,7 @@ function renderEvList(key) {
       const del = el("button", "ev-del", "×"); del.setAttribute("aria-label", "Etkinliği sil");
       del.addEventListener("click", async () => {
         if (!await confirm2("Etkinliği silmek istiyor musun?")) return;
-        try { await remove(ref(db, `calendar_events/${key}/${k}`)); toast("Etkinlik silindi", "inf"); } catch (e) { toast("Silinemedi: " + errMsg(e), "err"); }
+        try { await commit(dropActivity({ [`calendar_events/${key}/${k}`]: null }, k)); toast("Etkinlik silindi", "inf"); } catch (e) { toast("Silinemedi: " + errMsg(e), "err"); }
       });
       row.appendChild(del);
     }
@@ -504,7 +510,9 @@ $("ev-add").addEventListener("click", async () => {
   const desc = $("ev-desc").value.trim().slice(0, 200);
   if (!desc || !selKey || !me) return;
   try {
-    await push(ref(db, `calendar_events/${selKey}`), { desc, uploader: me.name, color: me.color, timestamp: Date.now() });
+    const id = push(ref(db, `calendar_events/${selKey}`)).key;
+    await commit(addActivity({ [`calendar_events/${selKey}/${id}`]: { desc, uploader: me.name, color: me.color, timestamp: Date.now() } },
+      "event", id, { text: desc, day: selKey }));
     $("ev-desc").value = ""; toast("Etkinlik eklendi 📅", "ok");
   } catch (e) { toast("Eklenemedi: " + errMsg(e), "err"); }
 });
@@ -517,7 +525,7 @@ renderCal();
 // New photos are stored twice: a small thumbnail in the list (loads fast) and the full image
 // in photos_full/<id>, fetched only when someone opens it. Only the newest PAGE photos load at first.
 const PAGE = 12;
-function setupGallery(inputId, dbPath, galleryId, moreId, emoji) {
+function setupGallery(inputId, dbPath, galleryId, moreId, emoji, type) {
   const moreBtn = $(moreId), gal = $(galleryId);
   let items = [], limit = PAGE, unsub = null;
 
@@ -526,6 +534,7 @@ function setupGallery(inputId, dbPath, galleryId, moreId, emoji) {
     items.forEach((item, i) => {
       const wrap = el("div", "gallery-item");
       if (item.uploader) wrap.appendChild(badge(item.uploader, "ubadge"));
+      if (isNew(type, item)) { wrap.classList.add("is-new"); wrap.appendChild(el("span", "new-tag on-photo", "YENİ")); }
       const img = el("img"); img.loading = "lazy"; img.alt = ""; img.src = safeImg(item.thumb || item.url) || "";
       img.addEventListener("click", () => openLB(items, i, dbPath));
       const react = el("button", "react-btn", `${emoji} ${item.reactions ? (item.reactions > 8 ? "8+" : item.reactions) : ""}`);
@@ -543,9 +552,9 @@ function setupGallery(inputId, dbPath, galleryId, moreId, emoji) {
         del.addEventListener("click", async e => {
           e.stopPropagation();
           if (!await confirm2("Bu fotoğrafı silmek istiyor musun?")) return;
-          const changes = { [`${dbPath}/${item.id}`]: null };
+          const changes = dropActivity({ [`${dbPath}/${item.id}`]: null }, item.id);
           if (item.thumb) changes[`photos_full/${item.id}`] = null;
-          try { await update(ref(db), changes); toast("Fotoğraf silindi", "inf"); } catch (err) { toast("Silinemedi: " + errMsg(err), "err"); }
+          try { await commit(changes); toast("Fotoğraf silindi", "inf"); } catch (err) { toast("Silinemedi: " + errMsg(err), "err"); }
         });
         wrap.appendChild(del);
       }
@@ -572,18 +581,18 @@ function setupGallery(inputId, dbPath, galleryId, moreId, emoji) {
     try {
       const [thumb, full] = await Promise.all([resizeToDataUrl(file, 480, .65), resizeToDataUrl(file, 1400, .8)]);
       const id = push(ref(db, dbPath)).key;
-      await update(ref(db), {
+      await commit(addActivity({
         [`${dbPath}/${id}`]: { thumb, reactions: 0, uploader: me.name, color: me.color, timestamp: Date.now() },
         [`photos_full/${id}`]: { img: full, uploader: me.name }
-      });
+      }, type, id));
       toast("Fotoğraf yüklendi 📸", "ok");
     } catch (e) { toast("Yükleme başarısız: " + errMsg(e), "err"); }
     finally { label.style.opacity = "1"; label.style.pointerEvents = ""; inp.value = ""; }
   });
   return { subscribe, render };
 }
-const foodGallery = setupGallery("food-in", "foods", "food-gallery", "food-more", "😋");
-const drinkGallery = setupGallery("drink-in", "drinks", "drink-gallery", "drink-more", "🍹");
+const foodGallery = setupGallery("food-in", "foods", "food-gallery", "food-more", "😋", "food");
+const drinkGallery = setupGallery("drink-in", "drinks", "drink-gallery", "drink-more", "🍹", "drink");
 
 /* ── CURRENCY ────────────────────────────────────────────────────── */
 async function fetchEurRates() {
@@ -612,6 +621,16 @@ async function updateCurrency() {
 }
 
 /* ── START ───────────────────────────────────────────────────────── */
+// A notification links to e.g. rucht.github.io/#films: open that section (and its mobile tab).
+const HASH_TAB = { films: "films", calendar: "cal", wheel: "wheel", food: "home", drink: "home" };
+function openFromHash() {
+  const key = location.hash.slice(1);
+  if (!key || !document.querySelector(`details.panel[data-panel="${key}"]`)) return;
+  document.querySelector(`.tab[data-tab="${HASH_TAB[key] || "home"}"]`)?.click();
+  setTimeout(() => openPanel(key), 150);
+  history.replaceState(null, "", location.pathname);
+}
+
 // Public data (clock, weather, sky, currency, holidays) runs right away; group data only after login.
 const cities = initCities();
 updateCurrency(); setInterval(updateCurrency, 60 * 60 * 1000);
@@ -621,6 +640,9 @@ onPanelOpen("map", () => initMap());
 onPanelOpen("holidays", () => initHolidays());
 
 function startData() {
+  initActivity(() => { renderFilms(); foodGallery.render(); drinkGallery.render(); });
+  initPush();
+  openFromHash();
   cities.subscribePhotos();
   initPresence();
   initQuiz();
