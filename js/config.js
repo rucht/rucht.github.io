@@ -37,4 +37,4 @@ export const CITIES = [
 
 // reCAPTCHA Enterprise / Fraud Defense site key (public) for Firebase App Check. Google requires App Check for the
 // AI features; it's loaded only when someone uses them.
-export const APP_CHECK_SITE_KEY = "6LeVPEguAAAAABW65QGBmLZu-h2jDhXU9C5W_uXP";
+export const APP_CHECK_SITE_KEY = "6LfLIUguAAAAAODfhs18SKBzLGpJqj8-cJ-Tz_H5";

@@ -1,39 +1,55 @@
 // Gemini (Google's AI) through Firebase AI Logic. No API key lives in this code: Firebase routes the
 // request through the project. Used for "Bu ne yemeği?" on photos and the mood-based film picker.
-import { getAI, getGenerativeModel, GoogleAIBackend, Schema }
+import { getAI, getGenerativeModel, GoogleAIBackend, AgentPlatformBackend, Schema }
   from "https://www.gstatic.com/firebasejs/13.5.1/firebase-ai.js";
 import { initializeAppCheck, ReCaptchaEnterpriseProvider }
   from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app-check.js";
-import { app } from "./core.js?v=22";
-import { APP_CHECK_SITE_KEY } from "./config.js?v=22";
+import { app } from "./core.js?v=23";
+import { APP_CHECK_SITE_KEY } from "./config.js?v=23";
 
 // Stable model that also works on the free tier (no billing needed) after the project goes back to Spark.
 const MODELS = ["gemini-3.8-flash", "gemini-3.6-flash"];
-let ai = null;
+// Two ways to reach Gemini through Firebase:
+//  • Agent Platform (Vertex AI): billed through Google Cloud → uses the Blaze free-trial credit (until mid-March)
+//  • Gemini Developer API: free tier when the project is on Spark (after March); on Blaze it needs a prepaid balance
+// We try them in this order and remember which one worked on this device.
+const BACKENDS = [["agent", () => new AgentPlatformBackend("global")], ["dev", () => new GoogleAIBackend()]];
+const ais = {};
+let appCheckReady = false, preferred = null;
+try { preferred = localStorage.getItem("ai:backend"); } catch {}
+
 // Google only accepts AI requests that prove (via App Check + invisible reCAPTCHA) they come from this
 // site. Each AI request gets a fresh one-time token, so a copied token can't be reused elsewhere.
-function getAi() {
-  if (ai) return ai;
+function getAi(kind) {
   if (!APP_CHECK_SITE_KEY) throw new Error("App Check site key missing");
-  initializeAppCheck(app, { provider: new ReCaptchaEnterpriseProvider(APP_CHECK_SITE_KEY), isTokenAutoRefreshEnabled: false });
-  return (ai = getAI(app, { backend: new GoogleAIBackend(), useLimitedUseAppCheckTokens: true }));
+  if (!appCheckReady) {
+    initializeAppCheck(app, { provider: new ReCaptchaEnterpriseProvider(APP_CHECK_SITE_KEY), isTokenAutoRefreshEnabled: false });
+    appCheckReady = true;
+  }
+  return (ais[kind] ||= getAI(app, { backend: BACKENDS.find(b => b[0] === kind)[1](), useLimitedUseAppCheckTokens: true }));
 }
+// errors that mean "this route isn't available here" (try the other one), not a real failure
+const routeError = e => /prepay|credits are depleted|billing|requires the Firebase AI API|aiplatform|not been used|is disabled|not enabled|PERMISSION_DENIED|\[40[34]|not.?found|unsupported model/i.test(String(e?.message || e));
 
 async function generateJson(parts, schema, system) {
+  const order = BACKENDS.map(b => b[0]).sort((a, b) => (a === preferred ? -1 : b === preferred ? 1 : 0));
   let lastErr;
-  for (const model of MODELS) {
-    try {
-      const m = getGenerativeModel(getAi(), {
-        model,
-        systemInstruction: system,
-        generationConfig: { responseMimeType: "application/json", responseSchema: schema, temperature: 0.4 },
-      });
-      const res = await m.generateContent(parts);
-      return JSON.parse(res.response.text());
-    } catch (e) {
-      lastErr = e;
-      // try the next model only if this one isn't available; other errors are real
-      if (!/not.?found|404|not supported|unsupported model/i.test(String(e?.message || e))) break;
+  for (const kind of order) {
+    for (const model of MODELS) {
+      try {
+        const m = getGenerativeModel(getAi(kind), {
+          model,
+          systemInstruction: system,
+          generationConfig: { responseMimeType: "application/json", responseSchema: schema, temperature: 0.4 },
+        });
+        const res = await m.generateContent(parts);
+        if (preferred !== kind) { preferred = kind; try { localStorage.setItem("ai:backend", kind); } catch {} }
+        return JSON.parse(res.response.text());
+      } catch (e) {
+        lastErr = e;
+        if (!routeError(e)) throw e;            // real error (bad input, quota…): stop here
+        if (!/not.?found|unsupported model/i.test(String(e?.message || e))) break;   // route unavailable: next route
+      }
     }
   }
   throw lastErr;
@@ -104,7 +120,8 @@ export function aiErrorText(e) {
   return aiErrorTextBase(s) + detail;
 }
 function aiErrorTextBase(s) {
-  if (/app.?check|site key missing|api.?key|not been used|disabled|PERMISSION|40[13]|firebasevertexai|generativelanguage/i.test(s))
+  if (/prepay|credits are depleted/i.test(s)) return "Yapay zekâ için kullanılabilir kredi yok (yönetici ayarı gerekiyor).";
+  if (/app.?check|site key missing|api.?key|not been used|disabled|PERMISSION|40[13]|firebasevertexai|generativelanguage|aiplatform/i.test(s))
     return "Yapay zekâ henüz açılmamış (Firebase'de AI Logic kurulumu gerekiyor).";
   if (/quota|429|RESOURCE_EXHAUSTED/i.test(s)) return "Yapay zekâ şu an çok yoğun, biraz sonra tekrar dene.";
   if (/network|fetch|Failed to fetch/i.test(s)) return "Bağlantı hatası, tekrar dene.";
