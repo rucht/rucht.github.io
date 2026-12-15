@@ -86,6 +86,46 @@
           }
         }
       }
+    },
+    "activity": {
+      ".read": "auth != null && root.child('members').child(auth.uid).child('name').exists()",
+      ".indexOn": [
+        "t"
+      ],
+      "$id": {
+        ".write": "auth != null && root.child('members').child(auth.uid).child('name').exists() && ((!data.exists() && newData.child('by').val() === root.child('members').child(auth.uid).child('name').val()) || !newData.exists())",
+        ".validate": "newData.hasChildren(['type', 'by', 't'])",
+        "type": {
+          ".validate": "newData.isString() && (newData.val() === 'food' || newData.val() === 'drink' || newData.val() === 'film' || newData.val() === 'event' || newData.val() === 'test')"
+        },
+        "by": {
+          ".validate": "newData.isString()"
+        },
+        "t": {
+          ".validate": "newData.val() === now"
+        },
+        "text": {
+          ".validate": "newData.isString() && newData.val().length <= 160"
+        },
+        "day": {
+          ".validate": "newData.isString() && newData.val().matches(/^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]$/)"
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    },
+    "push_tokens": {
+      "$name": {
+        "$key": {
+          ".write": "auth != null && root.child('members').child(auth.uid).child('name').val() === $name",
+          ".validate": "newData.hasChildren(['token', 't']) && newData.child('token').isString() && newData.child('token').val().length <= 600 && newData.child('t').isNumber() && (!newData.child('device').exists() || (newData.child('device').isString() && newData.child('device').val().length <= 40))"
+        }
+      }
+    },
+    "notify_meta": {
+      ".read": false,
+      ".write": false
     }
   }
 }
