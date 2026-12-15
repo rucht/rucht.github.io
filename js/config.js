@@ -35,6 +35,6 @@ export const CITIES = [
   { key: "San Diego", country: "US", region: "US-CA", name: "San Diego", tz: "America/Los_Angeles", lat: 32.7157, lon: -117.1611, img: commons("San Diego downtown skyline.jpg"), cam: { type: "youtube", id: "edz0ux7JClE", label: "Şehir merkezi, körfez ve okyanus" } }
 ];
 
-// reCAPTCHA v3 site key (public) for Firebase App Check. Google requires App Check for the
+// reCAPTCHA Enterprise / Fraud Defense site key (public) for Firebase App Check. Google requires App Check for the
 // AI features; it's loaded only when someone uses them.
 export const APP_CHECK_SITE_KEY = "6LeVPEguAAAAABW65QGBmLZu-h2jDhXU9C5W_uXP";
