@@ -2,10 +2,10 @@
 // request through the project. Used for "Bu ne yemeği?" on photos and the mood-based film picker.
 import { getAI, getGenerativeModel, GoogleAIBackend, Schema }
   from "https://www.gstatic.com/firebasejs/13.5.1/firebase-ai.js";
-import { initializeAppCheck, ReCaptchaEnterpriseProvider }
+import { initializeAppCheck, ReCaptchaV3Provider }
   from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app-check.js";
-import { app } from "./core.js?v=20";
-import { APP_CHECK_SITE_KEY } from "./config.js?v=20";
+import { app } from "./core.js?v=21";
+import { APP_CHECK_SITE_KEY } from "./config.js?v=21";
 
 // Stable model that also works on the free tier (no billing needed) after the project goes back to Spark.
 const MODELS = ["gemini-3.8-flash", "gemini-3.6-flash"];
@@ -15,7 +15,7 @@ let ai = null;
 function getAi() {
   if (ai) return ai;
   if (!APP_CHECK_SITE_KEY) throw new Error("App Check site key missing");
-  initializeAppCheck(app, { provider: new ReCaptchaEnterpriseProvider(APP_CHECK_SITE_KEY), isTokenAutoRefreshEnabled: false });
+  initializeAppCheck(app, { provider: new ReCaptchaV3Provider(APP_CHECK_SITE_KEY), isTokenAutoRefreshEnabled: false });
   return (ai = getAI(app, { backend: new GoogleAIBackend(), useLimitedUseAppCheckTokens: true }));
 }
 
