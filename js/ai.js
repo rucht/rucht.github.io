@@ -4,8 +4,8 @@ import { getAI, getGenerativeModel, GoogleAIBackend, Schema }
   from "https://www.gstatic.com/firebasejs/13.5.1/firebase-ai.js";
 import { initializeAppCheck, ReCaptchaEnterpriseProvider }
   from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app-check.js";
-import { app } from "./core.js?v=19";
-import { APP_CHECK_SITE_KEY } from "./config.js?v=19";
+import { app } from "./core.js?v=20";
+import { APP_CHECK_SITE_KEY } from "./config.js?v=20";
 
 // Stable model that also works on the free tier (no billing needed) after the project goes back to Spark.
 const MODELS = ["gemini-3.8-flash", "gemini-3.6-flash"];
