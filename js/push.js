@@ -2,10 +2,10 @@
 // token at push_tokens/<name>/<key>; the Cloud Function in /functions sends to every token
 // except the poster's. iPhone/iPad only allow this when the site is opened from the Home Screen.
 import { getMessaging, getToken, deleteToken, isSupported }
-  from "https://www.gstatic.com/firebasejs/11.6.0/firebase-messaging.js";
+  from "https://www.gstatic.com/firebasejs/13.5.1/firebase-messaging.js";
 import { ref, set, remove, push, serverTimestamp }
-  from "https://www.gstatic.com/firebasejs/11.6.0/firebase-database.js";
-import { app, db, $, toast, errMsg, state } from "./core.js?v=17";
+  from "https://www.gstatic.com/firebasejs/13.5.1/firebase-database.js";
+import { app, db, $, toast, errMsg, state } from "./core.js?v=18";
 
 const LS_KEY = "push:key", LS_TOKEN = "push:token", LS_NUDGE = "push:nudge-dismissed";
 const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);

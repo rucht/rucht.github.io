@@ -11,6 +11,7 @@ function fmtDay(day) {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day || "");
   return m ? `${Number(m[3])} ${MONTHS[Number(m[2]) - 1]}` : "";
 }
+const listNames = a => a.length <= 1 ? (a[0] || "") : a.slice(0, -1).join(", ") + " ve " + a[a.length - 1];
 
 function notificationText(a, n) {
   switch (a.type) {
@@ -23,41 +24,105 @@ function notificationText(a, n) {
   }
 }
 
-// Pure part, easy to test: which tokens get which message.
+// Every device token of the given people: [{ name, key, token }]
+function tokensOf(tokensByName, names) {
+  const out = [];
+  for (const name of names) {
+    for (const [key, v] of Object.entries((tokensByName || {})[name] || {})) {
+      if (v && typeof v.token === "string") out.push({ name, key, token: v.token });
+    }
+  }
+  return out;
+}
+
+// One multicast message (same text for everyone in targets).
+function webpushMessage(targets, body, { tag, renotify = true, link = SITE } = {}) {
+  return {
+    tokens: targets.map(t => t.token),
+    webpush: {
+      headers: { TTL: "86400", Urgency: "high" },
+      notification: { title: "Fortunately", body, icon: SITE + "icon-192.png", badge: SITE + "icon-192.png", tag, renotify },
+      fcmOptions: { link },
+    },
+  };
+}
+
+// New content (activity record) → who gets what.
 function buildSend(a, id, tokensByName, recentActivity) {
   if (!a || typeof a.by !== "string" || !Object.prototype.hasOwnProperty.call(PANEL, a.type)) return null;
   let n = 1;
   if (a.type === "food" || a.type === "drink") {
     n = Object.values(recentActivity || {}).filter(x => x && x.by === a.by && x.type === a.type).length || 1;
   }
-  const targets = [];
-  for (const [name, toks] of Object.entries(tokensByName || {})) {
-    if (a.type === "test" ? name !== a.by : name === a.by) continue;   // tests go only to yourself
-    for (const [key, v] of Object.entries(toks || {})) {
-      if (v && typeof v.token === "string") targets.push({ name, key, token: v.token });
-    }
-  }
+  const names = Object.keys(tokensByName || {}).filter(name => (a.type === "test" ? name === a.by : name !== a.by));
+  const targets = tokensOf(tokensByName, names);
   if (!targets.length) return { targets, message: null };
   const grouped = a.type === "food" || a.type === "drink";
-  const tag = grouped ? `${a.type}-${a.by}` : `${a.type}-${id}`;
   return {
     targets,
-    message: {
-      tokens: targets.map(t => t.token),
-      webpush: {
-        headers: { TTL: "86400", Urgency: "normal" },
-        notification: {
-          title: "Fortunately",
-          body: notificationText(a, n),
-          icon: SITE + "icon-192.png",
-          badge: SITE + "icon-192.png",
-          tag,
-          renotify: !grouped || n === 1,     // a merged update replaces the earlier one quietly
-        },
-        fcmOptions: { link: SITE + (PANEL[a.type] ? "#" + PANEL[a.type] : "") },
-      },
-    },
+    message: webpushMessage(targets, notificationText(a, n), {
+      tag: grouped ? `${a.type}-${a.by}` : `${a.type}-${id}`,
+      renotify: !grouped || n === 1,                 // a merged update replaces the earlier one quietly
+      link: SITE + (PANEL[a.type] ? "#" + PANEL[a.type] : ""),
+    }),
   };
 }
 
-module.exports = { SITE, DAILY_CAP, GROUP_MIN, KEEP_DAYS, PANEL, trDay, fmtDay, notificationText, buildSend };
+// New comment → photo owner + everyone who commented on the same photo before (never the author).
+function buildCommentSends(c, cid, photo, allComments, tokensByName) {
+  if (!c || typeof c.by !== "string" || typeof c.text !== "string" || !photo) return [];
+  const text = c.text.length > 90 ? c.text.slice(0, 88) + "…" : c.text;
+  const kind = photo.type === "drink" ? "içecek" : "yemek";
+  const link = `${SITE}#${photo.type}/${photo.id}`;
+  const tag = `comment-${photo.id}`;
+  const sends = [];
+  const owner = photo.uploader;
+  if (owner && owner !== c.by) {
+    const t = tokensOf(tokensByName, [owner]);
+    if (t.length) sends.push({ targets: t, message: webpushMessage(t, `💬 ${c.by} ${kind} fotoğrafına yorum yaptı: “${text}”`, { tag, link }) });
+  }
+  const others = [...new Set(Object.entries(allComments || {}).filter(([k]) => k !== cid).map(([, x]) => x && x.by))]
+    .filter(n => n && n !== c.by && n !== owner);
+  const t2 = tokensOf(tokensByName, others);
+  if (t2.length) {
+    sends.push({ targets: t2, message: webpushMessage(t2, `💬 Yorum yaptığın ${kind} fotoğrafına ${c.by} yazdı: “${text}”`, { tag, link }) });
+  }
+  return sends;
+}
+
+// Midnight (Turkey): new questions + yesterday's results and the overall leader.
+function quizDailyText(trivia, yesterdayKey, quiz) {
+  const qs = quiz.questionsFor(yesterdayKey);
+  const day = (trivia || {})[yesterdayKey] || {};
+  const byScore = { 2: [], 1: [], 0: [] };
+  for (const [name, ans] of Object.entries(day)) {
+    const valid = [0, 1].filter(i => quiz.valid(ans && ans[i], yesterdayKey));
+    if (valid.length < 2) continue;                 // only people who finished both
+    const right = valid.filter(i => ans[i].a === qs[i].correct).length;
+    byScore[right].push(name);
+  }
+  const parts = [];
+  if (byScore[2].length) parts.push(`${listNames(byScore[2])} 2/2 🎯`);
+  if (byScore[1].length) parts.push(`${listNames(byScore[1])} 1/2`);
+  if (byScore[0].length) parts.push(`${listNames(byScore[0])} 0/2`);
+  const pts = Object.entries(quiz.scoresFrom(trivia, yesterdayKey)).sort((a, b) => b[1].ok - a[1].ok || a[1].played - b[1].played);
+  let leader = "";
+  if (pts.length && pts[0][1].ok > 0) {
+    const top = pts.filter(([, p]) => p.ok === pts[0][1].ok).map(([n]) => n);
+    leader = ` · Lider: ${listNames(top)} (${pts[0][1].ok})`;
+  }
+  return parts.length
+    ? `🧠 Yeni sorular hazır! Dün: ${parts.join(", ")}${leader}`
+    : `🧠 Yeni sorular hazır! Bugünün 2 sorusu seni bekliyor${leader}`;
+}
+
+// 19:00 Turkey: who still has to answer today (among people with notifications on).
+function quizPendingNames(trivia, todayKey, names, quiz) {
+  const day = (trivia || {})[todayKey] || {};
+  return names.filter(n => [0, 1].some(i => !quiz.valid(day[n] && day[n][i], todayKey)));
+}
+
+module.exports = {
+  SITE, DAILY_CAP, GROUP_MIN, KEEP_DAYS, PANEL, trDay, fmtDay, notificationText, tokensOf, webpushMessage,
+  buildSend, buildCommentSends, quizDailyText, quizPendingNames,
+};

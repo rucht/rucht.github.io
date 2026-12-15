@@ -126,6 +126,44 @@
     "notify_meta": {
       ".read": false,
       ".write": false
+    },
+    "comments": {
+      ".read": "auth != null && root.child('members').child(auth.uid).child('name').exists()",
+      "$photo": {
+        ".write": "auth != null && root.child('members').child(auth.uid).child('name').exists() && !newData.exists() && (root.child('foods').child($photo).child('uploader').val() === root.child('members').child(auth.uid).child('name').val() || root.child('drinks').child($photo).child('uploader').val() === root.child('members').child(auth.uid).child('name').val())",
+        "$cid": {
+          ".write": "auth != null && root.child('members').child(auth.uid).child('name').exists() && ((!data.exists() && newData.child('by').val() === root.child('members').child(auth.uid).child('name').val()) || (data.exists() && !newData.exists() && data.child('by').val() === root.child('members').child(auth.uid).child('name').val()))",
+          ".validate": "newData.hasChildren(['by', 'text', 't']) && newData.child('text').isString() && newData.child('text').val().length > 0 && newData.child('text').val().length <= 300 && newData.child('t').val() === now && (root.child('foods').child($photo).exists() || root.child('drinks').child($photo).exists())",
+          "$other": {
+            ".validate": "$other === 'by' || $other === 'text' || $other === 't'"
+          }
+        }
+      }
+    },
+    "ai_food": {
+      ".read": "auth != null && root.child('members').child(auth.uid).child('name').exists()",
+      "$photo": {
+        ".write": "auth != null && root.child('members').child(auth.uid).child('name').exists() && ((!data.exists() && newData.child('by').val() === root.child('members').child(auth.uid).child('name').val()) || !newData.exists())",
+        ".validate": "newData.hasChildren(['name', 'by', 't']) && newData.child('name').isString() && newData.child('name').val().length <= 80 && newData.child('t').val() === now && (root.child('foods').child($photo).exists() || root.child('drinks').child($photo).exists())",
+        "isFood": {
+          ".validate": "newData.isBoolean()"
+        },
+        "origin": {
+          ".validate": "newData.isString() && newData.val().length <= 80"
+        },
+        "about": {
+          ".validate": "newData.isString() && newData.val().length <= 300"
+        },
+        "fact": {
+          ".validate": "newData.isString() && newData.val().length <= 220"
+        },
+        "confidence": {
+          ".validate": "newData.isString() && newData.val().length <= 10"
+        },
+        "$other": {
+          ".validate": "$other === 'name' || $other === 'by' || $other === 't'"
+        }
+      }
     }
   }
 }

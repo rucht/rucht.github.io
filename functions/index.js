@@ -1,56 +1,112 @@
 // Fortunately – push notifications.
-// When the site writes activity/<id> (a friend added a photo, film or calendar event),
-// this function sends a notification to every other member's devices.
-// Safety limits: at most DAILY_CAP notifications per day, bursts of photos are merged into one,
-// and at most 2 copies of the function run at once.
+//  • notifyOnActivity: a friend added a photo, film or calendar event → everyone else
+//  • notifyOnComment: a comment on a photo → the photo's owner + earlier commenters
+//  • quizDaily (00:00 Turkey time): new questions + yesterday's results and the leader → everyone
+//  • quizReminder (19:00 Turkey time): today's questions not answered yet → only those people
+// Safety limits: at most DAILY_CAP notifications per day, photo bursts merged into one,
+// at most 2 copies of a function at once.
 const { onValueCreated } = require("firebase-functions/v2/database");
+const { onSchedule } = require("firebase-functions/v2/scheduler");
 const { setGlobalOptions } = require("firebase-functions/v2");
 const logger = require("firebase-functions/logger");
 const { initializeApp } = require("firebase-admin/app");
 const { getDatabase } = require("firebase-admin/database");
 const { getMessaging } = require("firebase-admin/messaging");
+const L = require("./lib");
 
 initializeApp();
 setGlobalOptions({ region: "europe-west1", maxInstances: 2, memory: "256MiB", timeoutSeconds: 60 });
+const DB_INSTANCE = "unfortunately-8bbc7-default-rtdb";
+const TZ = "Europe/Istanbul";
+const root = () => getDatabase().ref();
+const loadQuiz = () => import("./quiz/quiz-core.mjs");   // same quiz logic as the website
 
-const { DAILY_CAP, GROUP_MIN, KEEP_DAYS, PANEL, trDay, buildSend } = require("./lib");
+// Count against the shared daily cap; false when the cap is reached.
+async function takeQuota(n = 1) {
+  const r = await root().child(`notify_meta/${L.trDay(Date.now())}`)
+    .transaction(c => ((c || 0) + n > L.DAILY_CAP ? undefined : (c || 0) + n));
+  if (!r.committed) logger.warn("daily notification cap reached");
+  return r.committed;
+}
 
-exports.notifyOnActivity = onValueCreated(
-  { ref: "/activity/{id}", instance: "unfortunately-8bbc7-default-rtdb" },
-  async event => {
-    const a = event.data.val(), id = event.params.id, root = getDatabase().ref(), now = Date.now();
-    if (!a || !PANEL.hasOwnProperty(a.type)) return;
-    if (typeof a.t === "number" && now - a.t > 15 * 60e3) return;          // stale retry: don't notify late
-
-    if (a.type === "test") await root.child(`activity/${id}`).remove();   // tests don't stay in the feed
-
-    const cap = await root.child(`notify_meta/${trDay(now)}`).transaction(c => ((c || 0) >= DAILY_CAP ? undefined : (c || 0) + 1));
-    if (!cap.committed) { logger.warn("daily notification cap reached"); return; }
-
-    const [tokSnap, recentSnap] = await Promise.all([
-      root.child("push_tokens").get(),
-      a.type === "food" || a.type === "drink"
-        ? root.child("activity").orderByChild("t").startAt(now - GROUP_MIN * 60e3).get()
-        : Promise.resolve(null),
-    ]);
-    const plan = buildSend(a, id, tokSnap.val(), recentSnap ? recentSnap.val() : null);
-    if (!plan || !plan.message) { logger.info("no devices to notify", { type: a.type, by: a.by }); return; }
-
-    const res = await getMessaging().sendEachForMulticast(plan.message);
-    const dead = {};
+// Send multicast messages and remove tokens of devices that are gone.
+async function deliver(sends, label) {
+  sends = sends.filter(s => s && s.message && s.targets.length);
+  if (!sends.length) { logger.info(`${label}: no devices to notify`); return; }
+  const dead = {};
+  let ok = 0, failed = 0;
+  for (const s of sends) {
+    const res = await getMessaging().sendEachForMulticast(s.message);
+    ok += res.successCount; failed += res.failureCount;
     res.responses.forEach((r, i) => {
       if (r.success) return;
       const code = (r.error && r.error.code) || "";
       if (/registration-token-not-registered|invalid-registration-token|invalid-argument/.test(code)) {
-        dead[`push_tokens/${plan.targets[i].name}/${plan.targets[i].key}`] = null;
-      } else logger.warn("send failed", { code, name: plan.targets[i].name });
+        dead[`push_tokens/${s.targets[i].name}/${s.targets[i].key}`] = null;
+      } else logger.warn(`${label}: send failed`, { code, name: s.targets[i].name });
     });
-    if (Object.keys(dead).length) await root.update(dead);
-    logger.info("sent", { type: a.type, by: a.by, ok: res.successCount, failed: res.failureCount, removed: Object.keys(dead).length });
-
-    // Housekeeping: drop activity older than KEEP_DAYS and old daily counters.
-    const old = (await root.child("activity").orderByChild("t").endAt(now - KEEP_DAYS * 864e5).limitToFirst(50).get()).val();
-    if (old) await root.update(Object.fromEntries(Object.keys(old).map(k => [`activity/${k}`, null])));
   }
-);
+  if (Object.keys(dead).length) await root().update(dead);
+  logger.info(`${label}: sent`, { ok, failed, removed: Object.keys(dead).length });
+}
 
+exports.notifyOnActivity = onValueCreated({ ref: "/activity/{id}", instance: DB_INSTANCE }, async event => {
+  const a = event.data.val(), id = event.params.id, now = Date.now();
+  if (!a || !Object.prototype.hasOwnProperty.call(L.PANEL, a.type)) return;
+  if (typeof a.t === "number" && now - a.t > 15 * 60e3) return;          // stale retry: don't notify late
+  if (a.type === "test") await root().child(`activity/${id}`).remove();  // tests don't stay in the feed
+  if (!(await takeQuota())) return;
+
+  const [tokSnap, recentSnap] = await Promise.all([
+    root().child("push_tokens").get(),
+    a.type === "food" || a.type === "drink"
+      ? root().child("activity").orderByChild("t").startAt(now - L.GROUP_MIN * 60e3).get()
+      : Promise.resolve(null),
+  ]);
+  await deliver([L.buildSend(a, id, tokSnap.val(), recentSnap ? recentSnap.val() : null)], `activity ${a.type}`);
+
+  // Housekeeping: drop activity older than KEEP_DAYS.
+  const old = (await root().child("activity").orderByChild("t").endAt(now - L.KEEP_DAYS * 864e5).limitToFirst(50).get()).val();
+  if (old) await root().update(Object.fromEntries(Object.keys(old).map(k => [`activity/${k}`, null])));
+});
+
+exports.notifyOnComment = onValueCreated({ ref: "/comments/{photo}/{cid}", instance: DB_INSTANCE }, async event => {
+  const c = event.data.val(), { photo, cid } = event.params;
+  if (!c || (typeof c.t === "number" && Date.now() - c.t > 15 * 60e3)) return;
+  const [food, drink, thread, tokSnap] = await Promise.all([
+    root().child(`foods/${photo}/uploader`).get(),
+    root().child(`drinks/${photo}/uploader`).get(),
+    root().child(`comments/${photo}`).get(),
+    root().child("push_tokens").get(),
+  ]);
+  const type = food.exists() ? "food" : drink.exists() ? "drink" : null;
+  if (!type) return;
+  const sends = L.buildCommentSends(c, cid, { id: photo, type, uploader: (food.exists() ? food : drink).val() },
+    thread.val(), tokSnap.val());
+  if (!sends.length || !(await takeQuota())) return;
+  await deliver(sends, "comment");
+});
+
+exports.quizDaily = onSchedule({ schedule: "0 0 * * *", timeZone: TZ }, async () => {
+  const quiz = await loadQuiz();
+  const now = Date.now(), yesterday = quiz.trKeyFor(now - 3600e3);
+  const [trivia, tokSnap] = await Promise.all([root().child("trivia").get(), root().child("push_tokens").get()]);
+  const tokens = tokSnap.val() || {};
+  const targets = L.tokensOf(tokens, Object.keys(tokens));
+  if (!targets.length || !(await takeQuota())) return;
+  const body = L.quizDailyText(trivia.val(), yesterday, quiz);
+  await deliver([{ targets, message: L.webpushMessage(targets, body, { tag: "quiz-daily", link: L.SITE + "#quiz" }) }], "quiz daily");
+});
+
+exports.quizReminder = onSchedule({ schedule: "0 19 * * *", timeZone: TZ }, async () => {
+  const quiz = await loadQuiz();
+  const today = quiz.trKeyFor(Date.now());
+  const [trivia, tokSnap] = await Promise.all([root().child(`trivia/${today}`).get(), root().child("push_tokens").get()]);
+  const tokens = tokSnap.val() || {};
+  const names = L.quizPendingNames({ [today]: trivia.val() || {} }, today, Object.keys(tokens), quiz);
+  const targets = L.tokensOf(tokens, names);
+  if (!targets.length || !(await takeQuota())) return;
+  const hours = Math.max(1, Math.round((quiz.dayEnd(today) - Date.now()) / 3600e3));
+  await deliver([{ targets, message: L.webpushMessage(targets,
+    `🧠 Bugünün soruları seni bekliyor! Yeni sorulara ${hours} saat kaldı.`, { tag: "quiz-reminder", link: L.SITE + "#quiz" }) }], "quiz reminder");
+});

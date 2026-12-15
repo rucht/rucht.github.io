@@ -1,17 +1,19 @@
 import { ref, onValue, get, push, update, remove, runTransaction, query, limitToLast }
-  from "https://www.gstatic.com/firebasejs/11.6.0/firebase-database.js";
+  from "https://www.gstatic.com/firebasejs/13.5.1/firebase-database.js";
 import { GoogleAuthProvider, signInWithPopup, onAuthStateChanged, signOut }
-  from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
+  from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
 import { db, auth, $, el, PLACEHOLDER, safeUrl, safeImg, userInfo, badge, toast, confirm2, resizeToDataUrl,
-  fetchWithTimeout, errMsg, state, canDelete, dayKey, USERS } from "./core.js?v=17";
-import { initCities } from "./cities.js?v=17";
-import { initPresence, renderPresence } from "./presence.js?v=17";
-import { initQuiz } from "./quiz.js?v=17";
-import { initMap } from "./map.js?v=17";
-import { initHolidays, loadTodayHolidays } from "./holidays.js?v=17";
-import { initPanels, onPanelOpen, openPanel } from "./panels.js?v=17";
-import { initActivity, addActivity, dropActivity, commit, isNew } from "./activity.js?v=17";
-import { initPush } from "./push.js?v=17";
+  fetchWithTimeout, errMsg, state, canDelete, dayKey, USERS } from "./core.js?v=18";
+import { initCities } from "./cities.js?v=18";
+import { initPresence, renderPresence } from "./presence.js?v=18";
+import { initQuiz } from "./quiz.js?v=18";
+import { initMap } from "./map.js?v=18";
+import { initHolidays, loadTodayHolidays } from "./holidays.js?v=18";
+import { initPanels, onPanelOpen, openPanel } from "./panels.js?v=18";
+import { initActivity, addActivity, dropActivity, commit, isNew } from "./activity.js?v=18";
+import { initPush } from "./push.js?v=18";
+import { initPhotoExtras, showPhotoSide, hidePhotoSide, commentCount } from "./photo-extras.js?v=18";
+import { pickFilms, aiErrorText } from "./ai.js?v=18";
 
 /* ── THEME ───────────────────────────────────────────────────────── */
 const themeBtn = $("theme-btn");
@@ -35,30 +37,39 @@ $("ev-close").addEventListener("click", () => $("ev-modal").classList.remove("on
 const lb = $("lightbox"), lbImg = $("lb-img");
 let lbItems = [], lbIdx = 0, lbDbPath = "";
 const fullCache = new Map();
-async function showLB(i) {
-  lbIdx = (i + lbItems.length) % lbItems.length;
-  const item = lbItems[lbIdx], idx = lbIdx;
-  lbImg.src = safeImg(item.thumb || item.url) || "";
-  if (!item.thumb) return;                       // old photos: the stored image already is the full one
+const LB_TYPE = { foods: "food", drinks: "drink" };
+async function loadFull(item) {
+  if (!item.thumb) return item.url || null;      // old photos: the stored image already is the full one
   let full = fullCache.get(item.id);
   if (!full) {
     try { full = (await get(ref(db, `photos_full/${item.id}`))).val()?.img; if (full) fullCache.set(item.id, full); } catch {}
   }
+  return full || null;
+}
+async function showLB(i) {
+  lbIdx = (i + lbItems.length) % lbItems.length;
+  const item = lbItems[lbIdx], idx = lbIdx;
+  lbImg.src = safeImg(item.thumb || item.url) || "";
+  showPhotoSide(item, LB_TYPE[lbDbPath] || "food", async () => (await loadFull(item)) || item.thumb || item.url);
+  if (!item.thumb) return;
+  const full = await loadFull(item);
   if (full && idx === lbIdx) lbImg.src = safeImg(full) || lbImg.src;
 }
+function closeLB() { lb.classList.remove("on"); hidePhotoSide(); }
 function openLB(items, i, dbPath) {
   lbItems = items; lbDbPath = dbPath; lb.classList.add("on");
   const multi = items.length > 1;
   $("lb-prev").style.display = $("lb-next").style.display = multi ? "flex" : "none";
   showLB(i);
 }
-$("lb-close").addEventListener("click", () => lb.classList.remove("on"));
-lb.addEventListener("click", e => { if (e.target === lb) lb.classList.remove("on"); });
+$("lb-close").addEventListener("click", closeLB);
+lb.addEventListener("click", e => { if (e.target === lb || e.target.id === "lb-stage") closeLB(); });
 $("lb-prev").addEventListener("click", e => { e.stopPropagation(); showLB(lbIdx - 1); });
 $("lb-next").addEventListener("click", e => { e.stopPropagation(); showLB(lbIdx + 1); });
 document.addEventListener("keydown", e => {
   if (!lb.classList.contains("on")) return;
-  if (e.key === "Escape") lb.classList.remove("on");
+  if (e.key === "Escape") { closeLB(); return; }
+  if (e.target.closest?.("input, textarea")) return;       // typing a comment: arrows move the cursor
   if (e.key === "ArrowLeft" && lbItems.length > 1) showLB(lbIdx - 1);
   if (e.key === "ArrowRight" && lbItems.length > 1) showLB(lbIdx + 1);
 });
@@ -430,6 +441,41 @@ function showWinner(w) {
   const href = safeUrl(w.url);
   if (href) { const a = el("a", "wr-link", "Filme Git →"); a.href = href; a.target = "_blank"; a.rel = "noopener noreferrer"; box.appendChild(a); }
 }
+/* ── MOOD PICKER (Gemini picks from friends' films) ─────────────── */
+const MOOD_CHIPS = [["😂", "Güldürsün, hafif bir şey"], ["😱", "Gerilim, heyecan"], ["🥹", "Duygusal, dokunaklı"],
+  ["🧠", "Düşündürsün, sonu tartışılsın"], ["⏱️", "Kısa olsun, 90 dakika civarı"], ["🍿", "Arkadaşlarla izlemelik, eğlenceli"]];
+MOOD_CHIPS.forEach(([e, txt]) => {
+  const c = el("button", "mood-chip", `${e} ${txt.split(",")[0]}`); c.type = "button";
+  c.addEventListener("click", () => { $("mood-in").value = txt; $("mood-form").requestSubmit(); });
+  $("mood-chips").appendChild(c);
+});
+$("mood-form").addEventListener("submit", async e => {
+  e.preventDefault();
+  const mood = $("mood-in").value.trim(), out = $("mood-out"), go = $("mood-go");
+  if (!mood) { $("mood-in").focus(); return; }
+  let films = wheelFilms(); if (!films.length) films = allFilms;
+  if (!films.length) { out.textContent = "Listede henüz film yok."; return; }
+  go.disabled = true; go.textContent = "…"; out.innerHTML = "";
+  out.appendChild(el("div", "mood-wait", "🤖 Listeye bakıyorum…"));
+  try {
+    const { picks, note } = await pickFilms(mood, films);
+    out.innerHTML = "";
+    if (!picks.length) { out.appendChild(el("p", "mood-note", note || "Bu isteğe uyan bir film bulamadım 🤷")); return; }
+    picks.forEach((p, i) => {
+      const f = p.film, href = safeUrl(f.url);
+      const card = el(href ? "a" : "div", "mood-pick" + (i === 0 ? " top" : ""));
+      if (href) { card.href = href; card.target = "_blank"; card.rel = "noopener noreferrer"; }
+      const info = el("div", "mp-info");
+      const t = el("div", "mp-title", (i === 0 ? "⭐ " : "") + (f.title || "Film")); if (f.year) t.appendChild(el("span", "film-year", ` ${f.year}`));
+      const by = el("div", "mp-by"); if (f.uploader) by.append(badge(f.uploader, "fbadge"), el("span", null, "önerdi"));
+      info.append(t, el("div", "mp-reason", p.reason), by);
+      card.append(posterBox(f.img, "film-poster", true), info);
+      out.appendChild(card);
+    });
+  } catch (err) { console.error(err); out.innerHTML = ""; out.appendChild(el("p", "mood-note err", aiErrorText(err))); }
+  finally { go.disabled = false; go.textContent = "Öner"; }
+});
+
 $("wheel-spin-btn").addEventListener("click", () => {
   const films = wheelFilms();
   if (!films.length) { toast("Başkalarının eklediği film yok!", "wrn"); return; }
@@ -547,12 +593,14 @@ function setupGallery(inputId, dbPath, galleryId, moreId, emoji, type) {
           .catch(err => toast(errMsg(err), "err"));
       });
       wrap.append(img, react);
+      const nC = commentCount(item.id);
+      if (nC) wrap.appendChild(el("span", "cmt-chip", `💬 ${nC}`));
       if (canDelete(item)) {
         const del = el("button", "del-btn", "🗑️"); del.setAttribute("aria-label", "Fotoğrafı sil");
         del.addEventListener("click", async e => {
           e.stopPropagation();
           if (!await confirm2("Bu fotoğrafı silmek istiyor musun?")) return;
-          const changes = dropActivity({ [`${dbPath}/${item.id}`]: null }, item.id);
+          const changes = dropActivity({ [`${dbPath}/${item.id}`]: null, [`comments/${item.id}`]: null, [`ai_food/${item.id}`]: null }, item.id);
           if (item.thumb) changes[`photos_full/${item.id}`] = null;
           try { await commit(changes); toast("Fotoğraf silindi", "inf"); } catch (err) { toast("Silinemedi: " + errMsg(err), "err"); }
         });
@@ -624,11 +672,16 @@ async function updateCurrency() {
 // A notification links to e.g. rucht.github.io/#films: open that section (and its mobile tab).
 const HASH_TAB = { films: "films", calendar: "cal", wheel: "wheel", food: "home", drink: "home" };
 function openFromHash() {
-  const key = location.hash.slice(1);
+  const [key, photoId] = location.hash.slice(1).split("/");
   if (!key || !document.querySelector(`details.panel[data-panel="${key}"]`)) return;
   document.querySelector(`.tab[data-tab="${HASH_TAB[key] || "home"}"]`)?.click();
   setTimeout(() => openPanel(key), 150);
   history.replaceState(null, "", location.pathname);
+  // a comment notification links to #food/<photoId>: open that photo
+  const path = { food: "foods", drink: "drinks" }[key];
+  if (path && photoId && /^[\w-]+$/.test(photoId)) {
+    get(ref(db, `${path}/${photoId}`)).then(s => { if (s.exists()) openLB([{ id: photoId, ...s.val() }], 0, path); }).catch(() => {});
+  }
 }
 
 // Public data (clock, weather, sky, currency, holidays) runs right away; group data only after login.
@@ -642,6 +695,7 @@ onPanelOpen("holidays", () => initHolidays());
 function startData() {
   initActivity(() => { renderFilms(); foodGallery.render(); drinkGallery.render(); });
   initPush();
+  initPhotoExtras(() => { foodGallery.render(); drinkGallery.render(); });
   openFromHash();
   cities.subscribePhotos();
   initPresence();

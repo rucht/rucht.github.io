@@ -7,8 +7,15 @@
       "source": "functions",
       "codebase": "default",
       "runtime": "nodejs22",
-      "ignore": ["node_modules", ".git", "*.local"],
-      "predeploy": ["npm --prefix \"$RESOURCE_DIR\" install --no-audit --no-fund"]
+      "ignore": [
+        "node_modules",
+        ".git",
+        "*.local"
+      ],
+      "predeploy": [
+        "node \"$RESOURCE_DIR/sync-quiz.cjs\"",
+        "npm --prefix \"$RESOURCE_DIR\" install --no-audit --no-fund"
+      ]
     }
   ]
 }

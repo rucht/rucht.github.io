@@ -4,8 +4,8 @@
 //   2. a small in-page pop-up when a friend adds something while the site is open,
 //   3. the push notifications (a Cloud Function watches activity/ and sends them).
 import { ref, onValue, query, limitToLast, serverTimestamp, update }
-  from "https://www.gstatic.com/firebasejs/11.6.0/firebase-database.js";
-import { db, el, toast, state } from "./core.js?v=17";
+  from "https://www.gstatic.com/firebasejs/13.5.1/firebase-database.js";
+import { db, el, toast, state } from "./core.js?v=18";
 
 // type → panel key, mobile tab, label used in the in-page pop-up
 const TYPES = {
@@ -48,7 +48,8 @@ export function dropActivity(changes, id) { changes[`activity/${id}`] = null; re
 export async function commit(changes) {
   try { await update(ref(db), changes); }
   catch (e) {
-    const keys = Object.keys(changes).filter(k => k.startsWith("activity/"));
+    // extras (activity record, comments, AI answer) are optional: save the main content without them
+    const keys = Object.keys(changes).filter(k => /^(activity|comments|ai_food)\//.test(k));
     if (!keys.length || !/permission/i.test(`${e?.code || ""} ${e?.message || ""}`)) throw e;
     const rest = { ...changes }; keys.forEach(k => delete rest[k]);
     await update(ref(db), rest);

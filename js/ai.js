@@ -1,0 +1,98 @@
+// Gemini (Google's AI) through Firebase AI Logic. No API key lives in this code: Firebase routes the
+// request through the project. Used for "Bu ne yemeği?" on photos and the mood-based film picker.
+import { getAI, getGenerativeModel, GoogleAIBackend, Schema }
+  from "https://www.gstatic.com/firebasejs/13.5.1/firebase-ai.js";
+import { app } from "./core.js?v=18";
+
+// Stable model that also works on the free tier (no billing needed) after the project goes back to Spark.
+const MODELS = ["gemini-3.8-flash", "gemini-3.6-flash"];
+let ai = null;
+const getAi = () => (ai ||= getAI(app, { backend: new GoogleAIBackend() }));
+
+async function generateJson(parts, schema, system) {
+  let lastErr;
+  for (const model of MODELS) {
+    try {
+      const m = getGenerativeModel(getAi(), {
+        model,
+        systemInstruction: system,
+        generationConfig: { responseMimeType: "application/json", responseSchema: schema, temperature: 0.4 },
+      });
+      const res = await m.generateContent(parts);
+      return JSON.parse(res.response.text());
+    } catch (e) {
+      lastErr = e;
+      // try the next model only if this one isn't available; other errors are real
+      if (!/not.?found|404|not supported|unsupported model/i.test(String(e?.message || e))) break;
+    }
+  }
+  throw lastErr;
+}
+
+/* ── "Bu ne yemeği?" ─────────────────────────────────────────────── */
+const DISH_SCHEMA = Schema.object({
+  properties: {
+    isFood: Schema.boolean({ description: "true if the photo shows a food or a drink" }),
+    name: Schema.string({ description: "Yemeğin/içeceğin adı, Türkçe; yerel adı farklıysa parantez içinde yerel adı" }),
+    origin: Schema.string({ description: "Hangi ülke/bölge mutfağından, kısa" }),
+    about: Schema.string({ description: "1-2 cümle: neyden yapılır, nasıl yenir/içilir" }),
+    fact: Schema.string({ description: "Tek cümlelik ilginç bir bilgi" }),
+    confidence: Schema.enumString({ enum: ["yüksek", "orta", "düşük"] }),
+  },
+  optionalProperties: ["origin", "about", "fact"],
+});
+const DISH_SYSTEM = "Sen yemek ve içecekleri fotoğraftan tanıyan, sıcak ve esprili bir gurmesin. " +
+  "Dünyanın farklı yerlerinde yaşayan Türk bir arkadaş grubu için yazıyorsun. Kısa, doğal Türkçe kullan. " +
+  "Emin değilsen bunu dürüstçe belirt (confidence) ve en olası tahmini ver; uydurma bilgi verme.";
+
+export async function identifyDish(dataUrl, kind) {
+  const m = /^data:(image\/[a-z+]+);base64,(.+)$/.exec(dataUrl || "");
+  if (!m) throw new Error("Bu fotoğraf analiz edilemiyor");
+  const r = await generateJson([
+    { text: `Bu fotoğraftaki ${kind === "drink" ? "içecek" : "yemek"} ne?` },
+    { inlineData: { mimeType: m[1], data: m[2] } },
+  ], DISH_SCHEMA, DISH_SYSTEM);
+  const cut = (s, n) => (typeof s === "string" ? s.trim().slice(0, n) : "");
+  return {
+    isFood: r.isFood !== false, name: cut(r.name, 80), origin: cut(r.origin, 80),
+    about: cut(r.about, 300), fact: cut(r.fact, 220), confidence: cut(r.confidence, 10),
+  };
+}
+
+/* ── mood-based film picker ──────────────────────────────────────── */
+const PICK_SCHEMA = Schema.object({
+  properties: {
+    picks: Schema.array({
+      items: Schema.object({
+        properties: {
+          n: Schema.integer({ description: "Listedeki filmin numarası" }),
+          reason: Schema.string({ description: "Bu ruh haline neden uyduğu, tek kısa cümle, Türkçe" }),
+        },
+      }),
+    }),
+    note: Schema.string({ description: "Hiçbiri uymuyorsa kısa açıklama" }),
+  },
+  optionalProperties: ["note"],
+});
+const PICK_SYSTEM = "Sen arkadaş grubunun film danışmanısın. SADECE verilen listeden seçim yaparsın, listede " +
+  "olmayan film önermezsin. Filmleri adlarından tanıyıp türünü, süresini ve havasını göz önüne alırsın. Kısa, samimi Türkçe.";
+
+export async function pickFilms(mood, films) {
+  const list = films.slice(0, 120).map((f, i) =>
+    `${i + 1}. ${f.title}${f.year ? ` (${f.year})` : ""} — ${f.uploader || "?"} önerdi${Number(f.rating) >= 1 ? `, puanı ${f.rating}/5` : ""}`).join("\n");
+  const r = await generateJson([{ text:
+    `Ruh hali / istek: "${mood}"\n\nFilm listesi:\n${list}\n\nBu isteğe en uygun en fazla 3 filmi, en iyisi önce olacak şekilde seç.` }],
+    PICK_SCHEMA, PICK_SYSTEM);
+  const picks = (r.picks || []).map(p => ({ film: films[Number(p.n) - 1], reason: String(p.reason || "").slice(0, 200) }))
+    .filter(p => p.film).filter((p, i, a) => a.findIndex(x => x.film === p.film) === i).slice(0, 3);
+  return { picks, note: String(r.note || "").slice(0, 200) };
+}
+
+export function aiErrorText(e) {
+  const s = String(e?.message || e);
+  if (/api.?key|not been used|disabled|PERMISSION|403|firebasevertexai|generativelanguage/i.test(s))
+    return "Yapay zekâ henüz açılmamış (Firebase'de AI Logic kurulumu gerekiyor).";
+  if (/quota|429|RESOURCE_EXHAUSTED/i.test(s)) return "Yapay zekâ şu an çok yoğun, biraz sonra tekrar dene.";
+  if (/network|fetch|Failed to fetch/i.test(s)) return "Bağlantı hatası, tekrar dene.";
+  return "Yapay zekâ cevap veremedi, tekrar dene.";
+}
