@@ -3,8 +3,8 @@
 // The comment and AI nodes are small text, so they're read whole and kept live.
 import { ref, onValue, push, set, remove, serverTimestamp }
   from "https://www.gstatic.com/firebasejs/13.5.1/firebase-database.js";
-import { db, $, el, badge, toast, errMsg, state, timeAgo } from "./core.js?v=18";
-import { identifyDish, aiErrorText } from "./ai.js?v=18";
+import { db, $, el, badge, toast, errMsg, state, timeAgo } from "./core.js?v=19";
+import { identifyDish, aiErrorText } from "./ai.js?v=19";
 
 let comments = {}, aiInfo = {}, current = null, onCountsChange = null;
 const aiBusy = new Set();
@@ -75,7 +75,7 @@ async function analyse(item, type, btn) {
     ["origin", "about", "fact", "confidence"].forEach(k => { if (r[k]) rec[k] = r[k]; });
     aiInfo[item.id] = { ...rec, t: Date.now() };                 // show right away
     try { await set(ref(db, `ai_food/${item.id}`), rec); } catch {}  // someone else may have saved it first
-  } catch (e) { console.error(e); toast(aiErrorText(e), "err", 6000); }
+  } catch (e) { console.error(e); toast(aiErrorText(e), "err", 15000); }
   finally { aiBusy.delete(item.id); if (current?.item.id === item.id) renderAi(); }
 }
 

@@ -2,7 +2,7 @@
 // request through the project. Used for "Bu ne yemeği?" on photos and the mood-based film picker.
 import { getAI, getGenerativeModel, GoogleAIBackend, Schema }
   from "https://www.gstatic.com/firebasejs/13.5.1/firebase-ai.js";
-import { app } from "./core.js?v=18";
+import { app } from "./core.js?v=19";
 
 // Stable model that also works on the free tier (no billing needed) after the project goes back to Spark.
 const MODELS = ["gemini-3.8-flash", "gemini-3.6-flash"];
@@ -90,6 +90,10 @@ export async function pickFilms(mood, films) {
 
 export function aiErrorText(e) {
   const s = String(e?.message || e);
+  const detail = " [" + s.replace(/^.*?(\[\d{3}[^\]]*\])/, "$1").slice(0, 160) + "]";
+  return aiErrorTextBase(s) + detail;
+}
+function aiErrorTextBase(s) {
   if (/api.?key|not been used|disabled|PERMISSION|403|firebasevertexai|generativelanguage/i.test(s))
     return "Yapay zekâ henüz açılmamış (Firebase'de AI Logic kurulumu gerekiyor).";
   if (/quota|429|RESOURCE_EXHAUSTED/i.test(s)) return "Yapay zekâ şu an çok yoğun, biraz sonra tekrar dene.";
