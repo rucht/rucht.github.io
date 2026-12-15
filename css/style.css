@@ -622,3 +622,11 @@ body.dark .del-film-btn{background:rgba(255,255,255,.08)}
 .rc-note{font-size:.6rem;color:var(--text-muted);opacity:.8;line-height:1.35}
 .rc-note a{color:inherit}
 .lb-side .rc-note{color:#8d8073}
+
+/* ── DIAGNOSTICS ────────────────────────────────────────────────── */
+#diag-modal{z-index:100002}
+.diag-link{background:none;border:none;color:var(--text-muted);font:inherit;font-size:.74rem;text-decoration:underline;cursor:pointer;margin-top:12px;align-self:center}
+.diag-box h3{margin-bottom:4px}
+.diag-hint{font-size:.78rem;color:var(--text-muted);margin-bottom:10px}
+#diag-out{white-space:pre-wrap;font-size:.8rem;line-height:1.6;background:rgba(0,0,0,.06);border:1px solid var(--card-border);border-radius:12px;padding:12px;margin-bottom:12px;font-family:ui-monospace,Menlo,monospace}
+body.dark #diag-out{background:rgba(255,255,255,.05)}

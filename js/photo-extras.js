@@ -3,8 +3,8 @@
 // The comment and AI nodes are small text, so they're read whole and kept live.
 import { ref, onValue, push, set, remove, serverTimestamp }
   from "https://www.gstatic.com/firebasejs/13.5.1/firebase-database.js";
-import { db, $, el, badge, toast, errMsg, state, timeAgo } from "./core.js?v=24";
-import { identifyDish, aiErrorText } from "./ai.js?v=24";
+import { db, $, el, badge, toast, errMsg, state, timeAgo } from "./core.js?v=25";
+import { identifyDish, aiErrorText } from "./ai.js?v=25";
 
 let comments = {}, aiInfo = {}, current = null, onCountsChange = null;
 const aiBusy = new Set();

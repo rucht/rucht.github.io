@@ -3,17 +3,18 @@ import { ref, onValue, get, push, update, remove, runTransaction, query, limitTo
 import { GoogleAuthProvider, signInWithPopup, onAuthStateChanged, signOut }
   from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
 import { db, auth, $, el, PLACEHOLDER, safeUrl, safeImg, userInfo, badge, toast, confirm2, resizeToDataUrl,
-  fetchWithTimeout, errMsg, state, canDelete, dayKey, USERS } from "./core.js?v=24";
-import { initCities } from "./cities.js?v=24";
-import { initPresence, renderPresence } from "./presence.js?v=24";
-import { initQuiz } from "./quiz.js?v=24";
-import { initMap } from "./map.js?v=24";
-import { initHolidays, loadTodayHolidays } from "./holidays.js?v=24";
-import { initPanels, onPanelOpen, openPanel } from "./panels.js?v=24";
-import { initActivity, addActivity, dropActivity, commit, isNew } from "./activity.js?v=24";
-import { initPush } from "./push.js?v=24";
-import { initPhotoExtras, showPhotoSide, hidePhotoSide, commentCount } from "./photo-extras.js?v=24";
-import { pickFilms, aiErrorText } from "./ai.js?v=24";
+  fetchWithTimeout, errMsg, state, canDelete, dayKey, USERS } from "./core.js?v=25";
+import { initCities } from "./cities.js?v=25";
+import { initPresence, renderPresence } from "./presence.js?v=25";
+import { initQuiz } from "./quiz.js?v=25";
+import { initMap } from "./map.js?v=25";
+import { initHolidays, loadTodayHolidays } from "./holidays.js?v=25";
+import { initPanels, onPanelOpen, openPanel } from "./panels.js?v=25";
+import { initActivity, addActivity, dropActivity, commit, isNew } from "./activity.js?v=25";
+import { initPush } from "./push.js?v=25";
+import { initDiag } from "./diag.js?v=25";
+import { initPhotoExtras, showPhotoSide, hidePhotoSide, commentCount } from "./photo-extras.js?v=25";
+import { pickFilms, aiErrorText } from "./ai.js?v=25";
 
 /* ── THEME ───────────────────────────────────────────────────────── */
 const themeBtn = $("theme-btn");
@@ -84,6 +85,11 @@ $("auth-bg-in").addEventListener("change", async e => {
   authEl.style.backgroundImage = `url(${d})`;
   try { localStorage.setItem("authBg", d); } catch { toast("Arka plan kaydedilemedi: çok büyük", "wrn"); }
 });
+
+initDiag();
+// Ask the browser to keep this site's data (login, notification registration) even when the
+// device is low on space. Home Screen apps on iPhone usually get this granted.
+try { navigator.storage?.persist?.().catch(() => {}); } catch {}
 
 /* ── AUTH ────────────────────────────────────────────────────────── */
 let me = null;              // same object as state.me
