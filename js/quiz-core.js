@@ -1,7 +1,7 @@
 // Shared quiz logic (no browser code), used by the site and by the nightly results notification
 // (functions/quiz/ holds a copy). Questions per day (Turkey time), option order, validity and points.
-import { QUESTIONS } from "./quiz-data.js?v=23";
-import { QUESTIONS as QUESTIONS_V1 } from "./quiz-data-v1.js?v=23";
+import { QUESTIONS } from "./quiz-data.js?v=24";
+import { QUESTIONS as QUESTIONS_V1 } from "./quiz-data-v1.js?v=24";
 
 export const START = "2026-12-13";            // first day of this question set
 export const PER_DAY = 2;

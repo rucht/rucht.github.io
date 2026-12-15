@@ -3,17 +3,17 @@ import { ref, onValue, get, push, update, remove, runTransaction, query, limitTo
 import { GoogleAuthProvider, signInWithPopup, onAuthStateChanged, signOut }
   from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
 import { db, auth, $, el, PLACEHOLDER, safeUrl, safeImg, userInfo, badge, toast, confirm2, resizeToDataUrl,
-  fetchWithTimeout, errMsg, state, canDelete, dayKey, USERS } from "./core.js?v=23";
-import { initCities } from "./cities.js?v=23";
-import { initPresence, renderPresence } from "./presence.js?v=23";
-import { initQuiz } from "./quiz.js?v=23";
-import { initMap } from "./map.js?v=23";
-import { initHolidays, loadTodayHolidays } from "./holidays.js?v=23";
-import { initPanels, onPanelOpen, openPanel } from "./panels.js?v=23";
-import { initActivity, addActivity, dropActivity, commit, isNew } from "./activity.js?v=23";
-import { initPush } from "./push.js?v=23";
-import { initPhotoExtras, showPhotoSide, hidePhotoSide, commentCount } from "./photo-extras.js?v=23";
-import { pickFilms, aiErrorText } from "./ai.js?v=23";
+  fetchWithTimeout, errMsg, state, canDelete, dayKey, USERS } from "./core.js?v=24";
+import { initCities } from "./cities.js?v=24";
+import { initPresence, renderPresence } from "./presence.js?v=24";
+import { initQuiz } from "./quiz.js?v=24";
+import { initMap } from "./map.js?v=24";
+import { initHolidays, loadTodayHolidays } from "./holidays.js?v=24";
+import { initPanels, onPanelOpen, openPanel } from "./panels.js?v=24";
+import { initActivity, addActivity, dropActivity, commit, isNew } from "./activity.js?v=24";
+import { initPush } from "./push.js?v=24";
+import { initPhotoExtras, showPhotoSide, hidePhotoSide, commentCount } from "./photo-extras.js?v=24";
+import { pickFilms, aiErrorText } from "./ai.js?v=24";
 
 /* ── THEME ───────────────────────────────────────────────────────── */
 const themeBtn = $("theme-btn");

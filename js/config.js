@@ -38,3 +38,16 @@ export const CITIES = [
 // reCAPTCHA Enterprise / Fraud Defense site key (public) for Firebase App Check. Google requires App Check for the
 // AI features; it's loaded only when someone uses them.
 export const APP_CHECK_SITE_KEY = "6LfLIUguAAAAAODfhs18SKBzLGpJqj8-cJ-Tz_H5";
+
+// Separate free-tier Firebase project used ONLY for the AI features (Gemini Developer API free tier).
+// It has no billing account linked, so it can never cost money; the main project above handles everything else.
+export const AI_FIREBASE_CONFIG = {
+  apiKey: "AIzaSyDYdApQLwlzlsszYh3GhydhzYhwf4r61E0",
+  authDomain: "fortunately-ai-b9ce0.firebaseapp.com",
+  projectId: "fortunately-ai-b9ce0",
+  storageBucket: "fortunately-ai-b9ce0.firebasestorage.app",
+  messagingSenderId: "20445800495",
+  appId: "1:20445800495:web:243a617b32be9b5c303eda",
+};
+// Fraud Defense (reCAPTCHA Enterprise) site key created in the fortunately-ai project.
+export const AI_APP_CHECK_SITE_KEY = "6LeXL0guAAAAAIhT-XyDZdNdqLsLuNkUhT7y_Oqz";
