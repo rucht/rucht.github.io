@@ -3,18 +3,18 @@ import { ref, onValue, get, push, update, remove, runTransaction, query, limitTo
 import { GoogleAuthProvider, signInWithPopup, onAuthStateChanged, signOut }
   from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
 import { db, auth, $, el, PLACEHOLDER, safeUrl, safeImg, userInfo, badge, toast, confirm2, resizeToDataUrl,
-  fetchWithTimeout, errMsg, state, canDelete, dayKey, USERS } from "./core.js?v=25";
-import { initCities } from "./cities.js?v=25";
-import { initPresence, renderPresence } from "./presence.js?v=25";
-import { initQuiz } from "./quiz.js?v=25";
-import { initMap } from "./map.js?v=25";
-import { initHolidays, loadTodayHolidays } from "./holidays.js?v=25";
-import { initPanels, onPanelOpen, openPanel } from "./panels.js?v=25";
-import { initActivity, addActivity, dropActivity, commit, isNew } from "./activity.js?v=25";
-import { initPush } from "./push.js?v=25";
-import { initDiag } from "./diag.js?v=25";
-import { initPhotoExtras, showPhotoSide, hidePhotoSide, commentCount } from "./photo-extras.js?v=25";
-import { pickFilms, aiErrorText } from "./ai.js?v=25";
+  fetchWithTimeout, errMsg, state, canDelete, dayKey, USERS } from "./core.js?v=26";
+import { initCities } from "./cities.js?v=26";
+import { initPresence, renderPresence } from "./presence.js?v=26";
+import { initQuiz } from "./quiz.js?v=26";
+import { initMap } from "./map.js?v=26";
+import { initHolidays, loadTodayHolidays } from "./holidays.js?v=26";
+import { initPanels, onPanelOpen, openPanel } from "./panels.js?v=26";
+import { initActivity, addActivity, dropActivity, commit, isNew } from "./activity.js?v=26";
+import { initPush } from "./push.js?v=26";
+import { initDiag } from "./diag.js?v=26";
+import { initPhotoExtras, showPhotoSide, hidePhotoSide, commentCount } from "./photo-extras.js?v=26";
+import { pickFilms, aiErrorText } from "./ai.js?v=26";
 
 /* ── THEME ───────────────────────────────────────────────────────── */
 const themeBtn = $("theme-btn");
@@ -233,38 +233,75 @@ function posterBox(src, cls, eager) {
   return box;
 }
 
+// Wikidata "instance of" values: series kinds, and things with an IMDb id that aren't watchable titles
+// TV series, miniseries, anime series, animated series (old + new id), web series, TV programme, drama series
+const SERIES_P31 = new Set(["Q5398426", "Q1259759", "Q63952888", "Q581714", "Q117467246", "Q526877", "Q15416", "Q1366112"]);
+// episode, video game, TV season, episode, human, album, single, adult film, adult parody
+const SKIP_P31 = new Set(["Q21191270", "Q7889", "Q3464665", "Q1983062", "Q5", "Q482994", "Q134556", "Q185529", "Q20442589"]);
+const claimTime = (x, p) => (x?.claims?.[p]?.[0]?.mainsnak?.datavalue?.value?.time || "").slice(1, 5);
+const isSeries = f => f?.kind === "series";
+
+// one Wikidata entity → watchlist entry (or null when it isn't a film/series)
+function fromEntity(x, h = {}) {
+  const tt = x?.claims?.P345?.[0]?.mainsnak?.datavalue?.value;
+  if (typeof tt !== "string" || !/^tt\d+$/.test(tt)) return null;
+  const p31 = (x.claims.P31 || []).map(c => c.mainsnak?.datavalue?.value?.id).filter(Boolean);
+  const desc = h.description || x.descriptions?.en?.value || "";
+  if (p31.some(id => SKIP_P31.has(id)) || /\b(video game|episode of|season \d+ of|porn\w*|xxx)\b/i.test(desc) || /\bxxx\b/i.test(x.labels?.en?.value || "")) return null;
+  const series = p31.some(id => SERIES_P31.has(id)) || /\b(tv|television|web|anime|animated)\s+series\b|miniseries|sitcom|\bdizi/i.test(desc);
+  const en = x.labels?.en?.value || x.labels?.mul?.value || (h.display?.label?.language !== "tr" ? h.label : null), tr = x.labels?.tr?.value;
+  let year = claimTime(x, "P577");
+  if (series) {
+    const a = claimTime(x, "P580") || year, z = claimTime(x, "P582");
+    year = a ? (z && z !== a ? `${a}–${z}` : z === a ? a : `${a}–`) : "";
+  }
+  return {
+    tt, kind: series ? "series" : "film",
+    title: en || tr || h.label || tt, alt: tr && en && normT(tr) !== normT(en) ? tr : "",
+    year, desc, wiki: x.sitelinks?.enwiki?.title || null, img: null,
+    // Letterboxd only has films; series open on IMDb
+    url: series ? `https://www.imdb.com/title/${tt}/` : `https://letterboxd.com/imdb/${tt}/`,
+  };
+}
+async function addPosters(films) {
+  const titles = films.filter(f => f.wiki).map(f => f.wiki);
+  if (!titles.length) return films;
+  try {
+    const p = (await fetchWithTimeout(`https://en.wikipedia.org/w/api.php?action=query&prop=pageimages&pithumbsize=200&pilicense=any&redirects=1&format=json&origin=*&titles=${encodeURIComponent(titles.join("|"))}`).then(r => r.json())).query || {};
+    const alias = {}; [...(p.normalized || []), ...(p.redirects || [])].forEach(n => alias[n.from] = n.to);
+    const img = {}; Object.values(p.pages || {}).forEach(pg => { if (pg.thumbnail) img[pg.title] = pg.thumbnail.source; });
+    films.forEach(f => { let t = f.wiki; for (let k = 0; k < 3 && alias[t]; k++) t = alias[t]; f.img = f.wiki ? img[t] || null : null; });
+  } catch {}
+  return films;
+}
+const getEntities = ids => fetchWithTimeout(WD + `action=wbgetentities&props=claims|labels|descriptions|sitelinks&languages=en|mul|tr&sitefilter=enwiki&ids=${ids.join("|")}`).then(r => r.json());
+
 async function wdSearch(q) {
-  const find = lang => fetchWithTimeout(WD + `action=wbsearchentities&type=item&limit=15&language=${lang}&uselang=en&search=${encodeURIComponent(q)}`)
+  const find = lang => fetchWithTimeout(WD + `action=wbsearchentities&type=item&limit=20&language=${lang}&uselang=en&search=${encodeURIComponent(q)}`)
     .then(r => r.json()).then(d => d.search || []).catch(() => []);
-  const [en, tr] = await Promise.all([find("en"), find("tr")]);
+  // full-text search too (handles missing punctuation like "avatar the last airbender"), only items with an IMDb id
+  const full = fetchWithTimeout(WD + `action=query&list=search&srlimit=12&srsearch=${encodeURIComponent(q + " haswbstatement:P345")}`)
+    .then(r => r.json()).then(d => (d.query?.search || []).map(x => ({ id: x.title }))).catch(() => []);
+  const [en, tr, ft] = await Promise.all([find("en"), find("tr"), full]);
   const seen = new Set(), hits = [];
-  for (const h of [...en, ...tr]) if (!seen.has(h.id)) { seen.add(h.id); hits.push(h); }
+  for (const h of [...en, ...tr, ...ft]) if (!seen.has(h.id)) { seen.add(h.id); hits.push(h); }
   if (!hits.length) return [];
-  const ids = hits.slice(0, 40).map(h => h.id);
-  const e = await fetchWithTimeout(WD + `action=wbgetentities&props=claims|labels|sitelinks&languages=en|mul|tr&sitefilter=enwiki&ids=${ids.join("|")}`).then(r => r.json());
+  const e = await getEntities(hits.slice(0, 50).map(h => h.id));
   const films = [];
   for (const h of hits) {
-    const x = e.entities?.[h.id], tt = x?.claims?.P345?.[0]?.mainsnak?.datavalue?.value;
-    if (typeof tt !== "string" || !/^tt\d+$/.test(tt)) continue;
-    const en = x.labels?.en?.value || x.labels?.mul?.value || (h.display?.label?.language !== "tr" ? h.label : null), tr = x.labels?.tr?.value;
-    films.push({
-      tt, title: en || tr || h.label, alt: tr && en && normT(tr) !== normT(en) ? tr : "",
-      year: (x.claims.P577?.[0]?.mainsnak?.datavalue?.value?.time || "").slice(1, 5),
-      desc: h.description || "", wiki: x.sitelinks?.enwiki?.title || null, img: null,
-      url: `https://letterboxd.com/imdb/${tt}/`,
-    });
-    if (films.length >= 6) break;
+    const f = fromEntity(e.entities?.[h.id], h);
+    if (f) films.push(f);
+    if (films.length >= 7) break;
   }
-  const titles = films.filter(f => f.wiki).map(f => f.wiki);
-  if (titles.length) {
-    try {
-      const p = (await fetchWithTimeout(`https://en.wikipedia.org/w/api.php?action=query&prop=pageimages&pithumbsize=200&pilicense=any&redirects=1&format=json&origin=*&titles=${encodeURIComponent(titles.join("|"))}`).then(r => r.json())).query || {};
-      const alias = {}; [...(p.normalized || []), ...(p.redirects || [])].forEach(n => alias[n.from] = n.to);
-      const img = {}; Object.values(p.pages || {}).forEach(pg => { if (pg.thumbnail) img[pg.title] = pg.thumbnail.source; });
-      films.forEach(f => { let t = f.wiki; for (let k = 0; k < 3 && alias[t]; k++) t = alias[t]; f.img = f.wiki ? img[t] || null : null; });
-    } catch {}
-  }
-  return films;
+  return addPosters(films);
+}
+// IMDb link → the matching Wikidata entry (title, year, film or series, poster)
+async function wdByImdb(tt) {
+  const s = await fetchWithTimeout(WD + `action=query&list=search&srlimit=1&srsearch=${encodeURIComponent("haswbstatement:P345=" + tt)}`).then(r => r.json());
+  const id = s.query?.search?.[0]?.title;
+  if (!id) return null;
+  const f = fromEntity((await getEntities([id])).entities?.[id]);
+  return f ? (await addPosters([f]))[0] : null;
 }
 
 function showResults(list, note) {
@@ -274,6 +311,7 @@ function showResults(list, note) {
     const b = el("button", "fr-item"); b.type = "button";
     const info = el("div", "fr-info");
     const t = el("div", "fr-title", f.title); if (f.year) t.appendChild(el("span", "fr-year", ` (${f.year})`));
+    if (f.kind) t.prepend(el("span", "kind-tag " + f.kind, f.kind === "series" ? "DİZİ" : "FİLM"));
     info.appendChild(t);
     const sub = [f.alt, f.desc && !/^\d{4}$/.test(f.desc) ? f.desc : ""].filter(Boolean).join(" · ");
     if (sub) info.appendChild(el("div", "fr-sub", sub));
@@ -326,18 +364,23 @@ for (let s = 1; s <= 5; s++) {
 
 async function choose(f) {
   const dup = inList(f);
-  if (dup) { toast(`Bu film zaten listede (${dup.uploader || "?"} ekledi)`, "wrn"); return; }
+  if (dup) { toast(`Bu zaten listede (${dup.uploader || "?"} ekledi)`, "wrn"); return; }
   if (f.link) {
-    showResults([], "Film bilgisi alınıyor…");
-    const meta = await fetchFilmMeta(f.url);
-    f = { ...f, link: false, title: meta.title, img: meta.img, desc: "" };
-    if (inList(f)) { toast("Bu film zaten listede", "wrn"); hideResults(); return; }
+    showResults([], "Bilgiler alınıyor…");
+    let found = null;
+    if (f.tt) { try { found = await wdByImdb(f.tt); } catch {} }
+    if (found) f = { ...found, url: f.url };
+    else {
+      const meta = await fetchFilmMeta(f.url);
+      f = { ...f, link: false, title: meta.title, img: meta.img, desc: "", kind: /letterboxd\.com/i.test(f.url) ? "film" : undefined };
+    }
+    if (inList(f)) { toast("Bu zaten listede", "wrn"); hideResults(); return; }
   }
   pick = f; pickRating = 0;
   hideResults(); fsearch.hidden = true; fpick.hidden = false;
   const pb = $("fp-poster"); pb.replaceWith(Object.assign(posterBox(f.img, "fp-poster", true), { id: "fp-poster" }));
   $("fp-title").textContent = f.title + (f.year ? ` (${f.year})` : "");
-  $("fp-sub").textContent = [f.alt, f.desc].filter(Boolean).join(" · ");
+  $("fp-sub").textContent = [isSeries(f) ? "📺 Dizi" : f.kind === "film" ? "🎬 Film" : "", f.alt, f.desc].filter(Boolean).join(" · ");
   paintRate(0);
   starsEl.children[0].focus({ preventScroll: true });
 }
@@ -354,11 +397,13 @@ $("fp-add").addEventListener("click", async () => {
     if (img && img.startsWith("https://") && !img.includes("placehold.co")) item.img = img;
     if (pick.year) item.year = pick.year;
     if (pick.tt) item.tt = pick.tt;
+    if (isSeries(pick)) item.kind = "series";
     const id = push(ref(db, "films")).key, r = Number(item.rating);
+    // "📺 " marks a series in the notification text
     await commit(addActivity({ [`films/${id}`]: item }, "film", id,
-      { text: item.title + (item.year ? ` (${item.year})` : "") + (r >= 1 ? " " + "★".repeat(r) : "") }));
-    toast(`${item.title} eklendi 🎬`, "ok"); resetAdd();
-  } catch (e) { toast("Film eklenemedi: " + errMsg(e), "err"); }
+      { text: (isSeries(item) ? "📺 " : "") + item.title + (item.year ? ` (${item.year})` : "") + (r >= 1 ? " " + "★".repeat(r) : "") }));
+    toast(`${item.title} eklendi ${isSeries(item) ? "📺" : "🎬"}`, "ok"); resetAdd();
+  } catch (e) { toast("Eklenemedi: " + errMsg(e), "err"); }
   finally { btn.disabled = false; btn.textContent = "Listeye ekle"; }
 });
 
@@ -379,6 +424,7 @@ function mkFilm(f) {
   const t = el(href ? "a" : "div", "film-title-txt", f.title || "Film");
   if (href) { t.href = href; t.target = "_blank"; t.rel = "noopener noreferrer"; }
   if (f.year) t.appendChild(el("span", "film-year", ` ${f.year}`));
+  if (isSeries(f)) t.prepend(el("span", "kind-tag series", "DİZİ"));
   if (div.classList.contains("is-new")) t.prepend(el("span", "new-tag", "YENİ"));
   const meta = el("div", "film-meta");
   if (f.uploader) meta.appendChild(badge(f.uploader, "fbadge"));
@@ -386,7 +432,7 @@ function mkFilm(f) {
   info.append(t, meta);
   div.append(poster, info);
   if (canDelete(f)) {
-    const d = el("button", "del-film-btn", "×"); d.setAttribute("aria-label", "Filmi sil"); d.title = "Sil";
+    const d = el("button", "del-film-btn", "×"); d.setAttribute("aria-label", "Listeden sil"); d.title = "Sil";
     d.addEventListener("click", async () => {
       if (!await confirm2(`“${f.title || "Film"}” listeden silinsin mi?`)) return;
       try { await commit(dropActivity({ [`films/${f.id}`]: null }, f.id)); toast("Film silindi", "inf"); } catch (e) { toast("Silinemedi: " + errMsg(e), "err"); }
@@ -395,10 +441,28 @@ function mkFilm(f) {
   }
   return div;
 }
+let listFilter = "all";
+try { listFilter = localStorage.getItem("films:filter") || "all"; } catch {}
+const FILTERS = [["all", "Hepsi"], ["film", "🎬 Film"], ["series", "📺 Dizi"]];
+function renderFilterBar() {
+  const bar = $("film-filter"); bar.innerHTML = "";
+  const nS = allFilms.filter(isSeries).length, n = { all: allFilms.length, series: nS, film: allFilms.length - nS };
+  FILTERS.forEach(([k, label]) => {
+    const b = el("button", "ff-btn" + (k === listFilter ? " on" : ""), `${label} ${n[k]}`); b.type = "button";
+    b.addEventListener("click", () => { listFilter = k; try { localStorage.setItem("films:filter", k); } catch {} renderFilms(); });
+    bar.appendChild(b);
+  });
+}
 function renderFilms() {
+  renderFilterBar();
   const list = $("film-list"); list.innerHTML = "";
-  if (!allFilms.length) { list.appendChild(el("p", "film-empty", "Henüz film yok. Yukarıdan ilk filmi ekle!")); return; }
-  allFilms.forEach(f => list.appendChild(mkFilm(f)));
+  const shown = allFilms.filter(f => listFilter === "all" || (listFilter === "series") === isSeries(f));
+  if (!shown.length) {
+    list.appendChild(el("p", "film-empty", !allFilms.length ? "Henüz bir şey yok. Yukarıdan ilk filmi ya da diziyi ekle!"
+      : listFilter === "series" ? "Henüz dizi yok. Yukarıdan ara ve ekle!" : "Henüz film yok."));
+    return;
+  }
+  shown.forEach(f => list.appendChild(mkFilm(f)));
 }
 
 /* ── FILM WHEEL ──────────────────────────────────────────────────── */
@@ -423,7 +487,7 @@ function drawWheel(films) {
     ctx.save(); ctx.translate(cx, cy); ctx.rotate(start + slice / 2);
     ctx.textAlign = "right"; ctx.fillStyle = "#fff"; ctx.shadowColor = "rgba(0,0,0,.8)"; ctx.shadowBlur = 3;
     ctx.font = `bold ${fontSize}px Poppins, sans-serif`;
-    let title = f.title || "Film"; if (title.length > maxLen) title = title.slice(0, maxLen) + "…";
+    let title = (isSeries(f) ? "📺 " : "") + (f.title || "Film"); if (title.length > maxLen) title = title.slice(0, maxLen) + "…";
     ctx.fillText(title, r - 10, 4); ctx.restore();
   });
   ctx.beginPath(); ctx.arc(cx, cy, 20, 0, Math.PI * 2); ctx.fillStyle = "#1a1a2e"; ctx.fill();
@@ -443,13 +507,14 @@ function showWinner(w) {
   const box = $("wheel-result"); box.innerHTML = ""; box.style.display = "block";
   const img = el("img"); img.alt = ""; img.src = safeImg(w.img) || PLACEHOLDER; img.onerror = () => { img.src = PLACEHOLDER; };
   const by = el("div", "wr-uploader", "Öneren: "); by.appendChild(el("strong", null, w.uploader || "?"));
-  box.append(img, el("div", "wr-title", (w.title || "Film") + (w.year ? ` (${w.year})` : "")), el("div", "wr-rating", Number(w.rating) >= 1 ? "★".repeat(Number(w.rating)) : "Puansız"), by);
+  box.append(img, el("div", "wr-title", (isSeries(w) ? "📺 " : "") + (w.title || "Film") + (w.year ? ` (${w.year})` : "")), el("div", "wr-rating", Number(w.rating) >= 1 ? "★".repeat(Number(w.rating)) : "Puansız"), by);
   const href = safeUrl(w.url);
-  if (href) { const a = el("a", "wr-link", "Filme Git →"); a.href = href; a.target = "_blank"; a.rel = "noopener noreferrer"; box.appendChild(a); }
+  if (href) { const a = el("a", "wr-link", isSeries(w) ? "Diziye Git →" : "Filme Git →"); a.href = href; a.target = "_blank"; a.rel = "noopener noreferrer"; box.appendChild(a); }
 }
 /* ── MOOD PICKER (Gemini picks from friends' films) ─────────────── */
 const MOOD_CHIPS = [["😂", "Güldürsün, hafif bir şey"], ["😱", "Gerilim, heyecan"], ["🥹", "Duygusal, dokunaklı"],
-  ["🧠", "Düşündürsün, sonu tartışılsın"], ["⏱️", "Kısa olsun, 90 dakika civarı"], ["🍿", "Arkadaşlarla izlemelik, eğlenceli"]];
+  ["🧠", "Düşündürsün, sonu tartışılsın"], ["⏱️", "Kısa olsun, 90 dakika civarı"], ["🍿", "Arkadaşlarla izlemelik, eğlenceli"],
+  ["📺", "Dizi olsun, bölüm bölüm izlemelik"]];
 MOOD_CHIPS.forEach(([e, txt]) => {
   const c = el("button", "mood-chip", `${e} ${txt.split(",")[0]}`); c.type = "button";
   c.addEventListener("click", () => { $("mood-in").value = txt; $("mood-form").requestSubmit(); });
@@ -460,19 +525,20 @@ $("mood-form").addEventListener("submit", async e => {
   const mood = $("mood-in").value.trim(), out = $("mood-out"), go = $("mood-go");
   if (!mood) { $("mood-in").focus(); return; }
   let films = wheelFilms(); if (!films.length) films = allFilms;
-  if (!films.length) { out.textContent = "Listede henüz film yok."; return; }
+  if (!films.length) { out.textContent = "Listede henüz film ya da dizi yok."; return; }
   go.disabled = true; go.textContent = "…"; out.innerHTML = "";
   out.appendChild(el("div", "mood-wait", "🤖 Listeye bakıyorum…"));
   try {
     const { picks, note } = await pickFilms(mood, films);
     out.innerHTML = "";
-    if (!picks.length) { out.appendChild(el("p", "mood-note", note || "Bu isteğe uyan bir film bulamadım 🤷")); return; }
+    if (!picks.length) { out.appendChild(el("p", "mood-note", note || "Bu isteğe uyan bir şey bulamadım 🤷")); return; }
     picks.forEach((p, i) => {
       const f = p.film, href = safeUrl(f.url);
       const card = el(href ? "a" : "div", "mood-pick" + (i === 0 ? " top" : ""));
       if (href) { card.href = href; card.target = "_blank"; card.rel = "noopener noreferrer"; }
       const info = el("div", "mp-info");
       const t = el("div", "mp-title", (i === 0 ? "⭐ " : "") + (f.title || "Film")); if (f.year) t.appendChild(el("span", "film-year", ` ${f.year}`));
+      if (isSeries(f)) t.appendChild(el("span", "kind-tag series after", "DİZİ"));
       const by = el("div", "mp-by"); if (f.uploader) by.append(badge(f.uploader, "fbadge"), el("span", null, "önerdi"));
       info.append(t, el("div", "mp-reason", p.reason), by);
       card.append(posterBox(f.img, "film-poster", true), info);
@@ -484,7 +550,7 @@ $("mood-form").addEventListener("submit", async e => {
 
 $("wheel-spin-btn").addEventListener("click", () => {
   const films = wheelFilms();
-  if (!films.length) { toast("Başkalarının eklediği film yok!", "wrn"); return; }
+  if (!films.length) { toast("Başkalarının eklediği film ya da dizi yok!", "wrn"); return; }
   const btn = $("wheel-spin-btn"), slice = Math.PI * 2 / films.length;
   const winner = Math.floor(Math.random() * films.length);
   // pointer sits at the top (-π/2): rotate so the winner's slice centre lands there
@@ -712,7 +778,8 @@ function startData() {
     const d = snap.val() || {};
     allFilms = Object.keys(d).map(k => ({ id: k, ...d[k] })).sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
     renderFilms(); renderWheel();
-    $("films-meta").textContent = `${allFilms.length} film`;
+    const nS = allFilms.filter(isSeries).length;
+    $("films-meta").textContent = `${allFilms.length - nS} film${nS ? ` · ${nS} dizi` : ""}`;
   });
   onValue(ref(db, "calendar_events"), snap => {
     evData = snap.val() || {};

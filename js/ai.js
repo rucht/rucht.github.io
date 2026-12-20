@@ -5,7 +5,7 @@ import { getAI, getGenerativeModel, GoogleAIBackend, Schema }
 import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
 import { initializeAppCheck, ReCaptchaEnterpriseProvider }
   from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app-check.js";
-import { AI_FIREBASE_CONFIG, AI_APP_CHECK_SITE_KEY } from "./config.js?v=25";
+import { AI_FIREBASE_CONFIG, AI_APP_CHECK_SITE_KEY } from "./config.js?v=26";
 
 // The AI runs in a separate, billing-free Firebase project ("fortunately-ai") on Google's free
 // Gemini tier, so it can never cost money. Free-tier limits only pause requests for a while.
@@ -79,7 +79,7 @@ const PICK_SCHEMA = Schema.object({
     picks: Schema.array({
       items: Schema.object({
         properties: {
-          n: Schema.integer({ description: "Listedeki filmin numarası" }),
+          n: Schema.integer({ description: "Listedeki film ya da dizinin numarası" }),
           reason: Schema.string({ description: "Bu ruh haline neden uyduğu, tek kısa cümle, Türkçe" }),
         },
       }),
@@ -88,14 +88,15 @@ const PICK_SCHEMA = Schema.object({
   },
   optionalProperties: ["note"],
 });
-const PICK_SYSTEM = "Sen arkadaş grubunun film danışmanısın. SADECE verilen listeden seçim yaparsın, listede " +
-  "olmayan film önermezsin. Filmleri adlarından tanıyıp türünü, süresini ve havasını göz önüne alırsın. Kısa, samimi Türkçe.";
+const PICK_SYSTEM = "Sen arkadaş grubunun film ve dizi danışmanısın. SADECE verilen listeden seçim yaparsın, listede " +
+  "olmayan bir şey önermezsin. Adlarından tanıyıp türünü, süresini (dizilerde bölüm uzunluğu ve sezon sayısı) ve havasını " +
+  "göz önüne alırsın. İstek dizi ya da film diyorsa ona uy. Kısa, samimi Türkçe.";
 
 export async function pickFilms(mood, films) {
   const list = films.slice(0, 120).map((f, i) =>
-    `${i + 1}. ${f.title}${f.year ? ` (${f.year})` : ""} — ${f.uploader || "?"} önerdi${Number(f.rating) >= 1 ? `, puanı ${f.rating}/5` : ""}`).join("\n");
+    `${i + 1}. ${f.kind === "series" ? "[DİZİ] " : "[FİLM] "}${f.title}${f.year ? ` (${f.year})` : ""} — ${f.uploader || "?"} önerdi${Number(f.rating) >= 1 ? `, puanı ${f.rating}/5` : ""}`).join("\n");
   const r = await generateJson([{ text:
-    `Ruh hali / istek: "${mood}"\n\nFilm listesi:\n${list}\n\nBu isteğe en uygun en fazla 3 filmi, en iyisi önce olacak şekilde seç.` }],
+    `Ruh hali / istek: "${mood}"\n\nListe:\n${list}\n\nBu isteğe en uygun en fazla 3 tanesini, en iyisi önce olacak şekilde seç.` }],
     PICK_SCHEMA, PICK_SYSTEM);
   const picks = (r.picks || []).map(p => ({ film: films[Number(p.n) - 1], reason: String(p.reason || "").slice(0, 200) }))
     .filter(p => p.film).filter((p, i, a) => a.findIndex(x => x.film === p.film) === i).slice(0, 3);

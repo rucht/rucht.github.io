@@ -19,7 +19,7 @@
 <link rel="manifest" href="manifest.webmanifest"/>
 <link rel="preconnect" href="https://fonts.googleapis.com"/>
 <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet"/>
-<link rel="stylesheet" href="css/style.css?v=25"/>
+<link rel="stylesheet" href="css/style.css?v=26"/>
 </head>
 <body data-tab="home">
 
@@ -222,7 +222,7 @@
         <div class="film-add">
           <div class="film-search" id="film-search">
             <span class="fs-icon" aria-hidden="true">🔍</span>
-            <input type="search" id="film-q" placeholder="Film ara… (Türkçe ya da İngilizce)" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search" aria-label="Film ara">
+            <input type="search" id="film-q" placeholder="Film ya da dizi ara…" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search" aria-label="Film ya da dizi ara">
             <span class="fs-spin" id="film-spin" hidden></span>
           </div>
           <div class="film-results" id="film-results" hidden></div>
@@ -244,6 +244,7 @@
             </div>
           </div>
         </div>
+        <div class="film-filter" id="film-filter" role="tablist" aria-label="Filtre"></div>
         <div class="film-list-inner" id="film-list"></div>
       </div>
     </details>
@@ -264,7 +265,7 @@
         <div class="wheel-or"><span>ya da şansına bırak</span></div>
         <p style="font-size:.75rem;color:var(--text-muted);margin-bottom:16px;line-height:1.4">Arkadaşlarının eklediği filmlerden rastgele seçer. Senin filmlerin hariç!</p>
         <div class="wheel-container">
-          <div class="wheel-no-film" id="wheel-no-film" style="display:none">Başkalarının eklediği film yok 😢</div>
+          <div class="wheel-no-film" id="wheel-no-film" style="display:none">Başkalarının eklediği film ya da dizi yok 😢</div>
           <div class="wheel-outer" id="wheel-outer">
             <div class="wheel-pointer">▼</div>
             <canvas class="wheel-canvas" id="wheel-canvas" width="230" height="230"></canvas>
@@ -284,6 +285,6 @@
   <button class="tab" data-tab="wheel"><span>🎰</span>Çark</button>
 </nav>
 
-<script type="module" src="js/app.js?v=25"></script>
+<script type="module" src="js/app.js?v=26"></script>
 </body>
 </html>

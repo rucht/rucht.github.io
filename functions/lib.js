@@ -17,7 +17,9 @@ function notificationText(a, n) {
   switch (a.type) {
     case "food":  return n > 1 ? `🍽️ ${a.by} ${n} yeni yemek fotoğrafı paylaştı` : `🍽️ ${a.by} yeni bir yemek fotoğrafı paylaştı`;
     case "drink": return n > 1 ? `🍹 ${a.by} ${n} yeni içecek fotoğrafı paylaştı` : `🍹 ${a.by} yeni bir içecek fotoğrafı paylaştı`;
-    case "film":  return `🎬 ${a.by} listeye film ekledi: ${a.text || "yeni bir film"}`;
+    case "film":  return /^📺\s*/.test(a.text || "")
+      ? `📺 ${a.by} listeye dizi ekledi: ${a.text.replace(/^📺\s*/, "")}`
+      : `🎬 ${a.by} listeye film ekledi: ${a.text || "yeni bir film"}`;
     case "event": { const d = fmtDay(a.day); return `📅 ${a.by} takvime ekledi${d ? ` (${d})` : ""}: ${a.text || "yeni etkinlik"}`; }
     case "test":  return "🔔 Bildirimler çalışıyor! Arkadaşların yeni bir şey eklediğinde böyle haber gelecek.";
     default:      return null;
