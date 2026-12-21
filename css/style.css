@@ -361,14 +361,6 @@ details.panel.widget + details.panel.widget{margin-top:16px}
 .qz-played{color:var(--text-muted);font-size:.72rem;width:52px;text-align:right}
 @media(max-width:600px){.qz-opts{grid-template-columns:1fr}}
 
-/* ── MAP ────────────────────────────────────────────────────────── */
-#world-map{height:380px;border-radius:14px;overflow:hidden;background:var(--card-border);z-index:0}
-.map-label{font:600 .72rem "Poppins",sans-serif;padding:2px 7px;border-radius:8px;border:none;box-shadow:0 2px 8px rgba(0,0,0,.25)}
-.map-hit{cursor:pointer}
-.map-pop{font:500 .82rem "Poppins",sans-serif;line-height:1.6}
-.map-pop b{font-size:.9rem}
-.mp-km{font-size:1.25rem;font-weight:800;color:#d97706}
-@media(max-width:600px){#world-map{height:300px}}
 
 /* ── HOLIDAYS ───────────────────────────────────────────────────── */
 .chip-row{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
@@ -393,8 +385,6 @@ details.panel.widget + details.panel.widget{margin-top:16px}
 .hol-date{width:130px;flex-shrink:0;color:var(--text-muted)}
 .hol-name small{color:var(--text-muted)}
 .hol-src{margin-top:10px;font-size:.7rem;color:var(--text-muted)}
-body.dark #world-map .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(.9) contrast(.9)}
-.map-label{font-size:.68rem;padding:1px 6px}
 
 /* ── PHONES: notch / home-indicator safe areas, no auto-zoom on iPhone inputs ── */
 html{-webkit-text-size-adjust:100%}

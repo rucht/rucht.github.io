@@ -3,18 +3,17 @@ import { ref, onValue, get, push, update, remove, runTransaction, query, limitTo
 import { GoogleAuthProvider, signInWithPopup, onAuthStateChanged, signOut }
   from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
 import { db, auth, $, el, PLACEHOLDER, safeUrl, safeImg, userInfo, badge, toast, confirm2, resizeToDataUrl,
-  fetchWithTimeout, errMsg, state, canDelete, dayKey, USERS } from "./core.js?v=26";
-import { initCities } from "./cities.js?v=26";
-import { initPresence, renderPresence } from "./presence.js?v=26";
-import { initQuiz } from "./quiz.js?v=26";
-import { initMap } from "./map.js?v=26";
-import { initHolidays, loadTodayHolidays } from "./holidays.js?v=26";
-import { initPanels, onPanelOpen, openPanel } from "./panels.js?v=26";
-import { initActivity, addActivity, dropActivity, commit, isNew } from "./activity.js?v=26";
-import { initPush } from "./push.js?v=26";
-import { initDiag } from "./diag.js?v=26";
-import { initPhotoExtras, showPhotoSide, hidePhotoSide, commentCount } from "./photo-extras.js?v=26";
-import { pickFilms, aiErrorText } from "./ai.js?v=26";
+  fetchWithTimeout, errMsg, state, canDelete, dayKey, USERS } from "./core.js?v=27";
+import { initCities } from "./cities.js?v=27";
+import { initPresence, renderPresence } from "./presence.js?v=27";
+import { initQuiz } from "./quiz.js?v=27";
+import { initHolidays, loadTodayHolidays } from "./holidays.js?v=27";
+import { initPanels, onPanelOpen, openPanel } from "./panels.js?v=27";
+import { initActivity, addActivity, dropActivity, commit, isNew } from "./activity.js?v=27";
+import { initPush } from "./push.js?v=27";
+import { initDiag } from "./diag.js?v=27";
+import { initPhotoExtras, showPhotoSide, hidePhotoSide, commentCount } from "./photo-extras.js?v=27";
+import { pickFilms, aiErrorText } from "./ai.js?v=27";
 
 /* ── THEME ───────────────────────────────────────────────────────── */
 const themeBtn = $("theme-btn");
@@ -761,7 +760,6 @@ const cities = initCities();
 updateCurrency(); setInterval(updateCurrency, 60 * 60 * 1000);
 loadTodayHolidays().then(map => cities.setHolidays(map)).catch(() => {});
 initPanels();
-onPanelOpen("map", () => initMap());
 onPanelOpen("holidays", () => initHolidays());
 
 function startData() {
