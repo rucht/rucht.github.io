@@ -130,10 +130,10 @@
     "comments": {
       ".read": "auth != null && root.child('members').child(auth.uid).child('name').exists()",
       "$photo": {
-        ".write": "auth != null && root.child('members').child(auth.uid).child('name').exists() && !newData.exists() && (root.child('foods').child($photo).child('uploader').val() === root.child('members').child(auth.uid).child('name').val() || root.child('drinks').child($photo).child('uploader').val() === root.child('members').child(auth.uid).child('name').val())",
+        ".write": "auth != null && root.child('members').child(auth.uid).child('name').exists() && !newData.exists() && (root.child('films').child($photo).child('uploader').val() === root.child('members').child(auth.uid).child('name').val() || root.child('foods').child($photo).child('uploader').val() === root.child('members').child(auth.uid).child('name').val() || root.child('drinks').child($photo).child('uploader').val() === root.child('members').child(auth.uid).child('name').val())",
         "$cid": {
           ".write": "auth != null && root.child('members').child(auth.uid).child('name').exists() && ((!data.exists() && newData.child('by').val() === root.child('members').child(auth.uid).child('name').val()) || (data.exists() && !newData.exists() && data.child('by').val() === root.child('members').child(auth.uid).child('name').val()))",
-          ".validate": "newData.hasChildren(['by', 'text', 't']) && newData.child('text').isString() && newData.child('text').val().length > 0 && newData.child('text').val().length <= 300 && newData.child('t').val() === now && (root.child('foods').child($photo).exists() || root.child('drinks').child($photo).exists())",
+          ".validate": "newData.hasChildren(['by', 'text', 't']) && newData.child('text').isString() && newData.child('text').val().length > 0 && newData.child('text').val().length <= 300 && newData.child('t').val() === now && (root.child('films').child($photo).exists() || root.child('foods').child($photo).exists() || root.child('drinks').child($photo).exists())",
           "$other": {
             ".validate": "$other === 'by' || $other === 'text' || $other === 't'"
           }
@@ -162,6 +162,98 @@
         },
         "$other": {
           ".validate": "$other === 'name' || $other === 'by' || $other === 't'"
+        }
+      }
+    },
+    "quiz_days": {
+      "$day": {
+        ".read": "auth != null && root.child('members').child(auth.uid).child('name').exists() && data.child('start').isNumber() && data.child('start').val() <= now"
+      }
+    },
+    "quiz_keys": {
+      "$day": {
+        ".read": "auth != null && root.child('members').child(auth.uid).child('name').exists() && root.child('quiz_days').child($day).child('start').isNumber() && ((root.child('trivia').child($day).child(root.child('members').child(auth.uid).child('name').val()).child('0').exists() && root.child('trivia').child($day).child(root.child('members').child(auth.uid).child('name').val()).child('1').exists()) || root.child('quiz_days').child($day).child('start').val() + 86400000 <= now)"
+      }
+    },
+    "bonus_slots": {
+      ".read": "auth != null && root.child('members').child(auth.uid).child('name').exists()",
+      "$day": {
+        ".write": "auth != null && root.child('members').child(auth.uid).child('name').exists() && $day.matches(/^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]$/) && ((!data.exists() && newData.child('by').val() === root.child('members').child(auth.uid).child('name').val() && newData.child('start').val() > now && newData.parent().parent().child('bonus').child($day).exists() && newData.parent().parent().child('bonus_keys').child($day).isNumber() && newData.parent().parent().child('bonus_pending').child(root.child('members').child(auth.uid).child('name').val()).child('day').val() === $day && newData.parent().parent().child('bonus_pending').child(root.child('members').child(auth.uid).child('name').val()).child('start').val() === newData.child('start').val()) || (data.exists() && !newData.exists() && data.child('by').val() === root.child('members').child(auth.uid).child('name').val() && data.child('start').val() > now))",
+        ".validate": "newData.hasChildren(['by', 'start']) && newData.child('start').isNumber() && (newData.child('start').val() + 10800000) % 86400000 === 0 && newData.child('start').val() < now + 5270400000",
+        "$other": {
+          ".validate": "$other === 'by' || $other === 'start'"
+        }
+      }
+    },
+    "bonus": {
+      "$day": {
+        ".read": "auth != null && root.child('members').child(auth.uid).child('name').exists() && root.child('bonus_slots').child($day).exists() && (root.child('bonus_slots').child($day).child('start').val() <= now || root.child('bonus_slots').child($day).child('by').val() === root.child('members').child(auth.uid).child('name').val())",
+        ".write": "auth != null && root.child('members').child(auth.uid).child('name').exists() && ((newData.parent().parent().child('bonus_slots').child($day).child('by').val() === root.child('members').child(auth.uid).child('name').val() && !root.child('bonus_slots').child($day).exists() && newData.exists() && !data.exists()) || (root.child('bonus_slots').child($day).child('by').val() === root.child('members').child(auth.uid).child('name').val() && root.child('bonus_slots').child($day).child('start').val() > now && !newData.parent().parent().child('bonus_slots').child($day).exists() && !newData.exists()))",
+        ".validate": "newData.hasChildren(['q', 'o/0', 'o/1', 'o/2', 'o/3'])",
+        "q": {
+          ".validate": "newData.isString() && newData.val().length >= 12 && newData.val().length <= 201"
+        },
+        "o": {
+          "$i": {
+            ".validate": "($i === '0' || $i === '1' || $i === '2' || $i === '3') && newData.isString() && newData.val().length > 0 && newData.val().length <= 80"
+          }
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    },
+    "bonus_keys": {
+      "$day": {
+        ".read": "auth != null && root.child('members').child(auth.uid).child('name').exists() && root.child('bonus_slots').child($day).exists() && (root.child('bonus_slots').child($day).child('by').val() === root.child('members').child(auth.uid).child('name').val() || root.child('bonus_ans').child($day).child(root.child('members').child(auth.uid).child('name').val()).exists() || root.child('bonus_slots').child($day).child('start').val() + 86400000 <= now)",
+        ".write": "auth != null && root.child('members').child(auth.uid).child('name').exists() && ((newData.parent().parent().child('bonus_slots').child($day).child('by').val() === root.child('members').child(auth.uid).child('name').val() && !root.child('bonus_slots').child($day).exists() && newData.exists() && !data.exists()) || (root.child('bonus_slots').child($day).child('by').val() === root.child('members').child(auth.uid).child('name').val() && root.child('bonus_slots').child($day).child('start').val() > now && !newData.parent().parent().child('bonus_slots').child($day).exists() && !newData.exists()))",
+        ".validate": "newData.val() === 0 || newData.val() === 1 || newData.val() === 2 || newData.val() === 3"
+      }
+    },
+    "bonus_pending": {
+      ".read": "auth != null && root.child('members').child(auth.uid).child('name').exists()",
+      "$name": {
+        ".write": "auth != null && root.child('members').child(auth.uid).child('name').exists() && $name === root.child('members').child(auth.uid).child('name').val() && ((newData.exists() && (!data.exists() || data.child('start').val() <= now) && newData.parent().parent().child('bonus_slots').child(newData.child('day').val()).child('by').val() === root.child('members').child(auth.uid).child('name').val()) || (!newData.exists() && data.exists() && !newData.parent().parent().child('bonus_slots').child(data.child('day').val()).exists()))",
+        ".validate": "newData.hasChildren(['day', 'start']) && newData.child('day').isString() && newData.child('start').isNumber()"
+      }
+    },
+    "bonus_ans": {
+      ".read": "auth != null && root.child('members').child(auth.uid).child('name').exists()",
+      "$day": {
+        "$name": {
+          ".write": "auth != null && root.child('members').child(auth.uid).child('name').exists() && $name === root.child('members').child(auth.uid).child('name').val() && !data.exists() && newData.exists() && root.child('bonus_slots').child($day).exists() && root.child('bonus_slots').child($day).child('by').val() !== root.child('members').child(auth.uid).child('name').val() && root.child('bonus_slots').child($day).child('start').val() <= now && root.child('bonus_slots').child($day).child('start').val() + 86400000 > now",
+          ".validate": "newData.hasChildren(['a', 't']) && (newData.child('a').val() === 0 || newData.child('a').val() === 1 || newData.child('a').val() === 2 || newData.child('a').val() === 3) && newData.child('t').val() === now",
+          "$other": {
+            ".validate": "$other === 'a' || $other === 't'"
+          }
+        }
+      }
+    },
+    "ai_recipe": {
+      ".read": "auth != null && root.child('members').child(auth.uid).child('name').exists()",
+      "$photo": {
+        ".write": "auth != null && root.child('members').child(auth.uid).child('name').exists() && ((!data.exists() && newData.child('by').val() === root.child('members').child(auth.uid).child('name').val()) || !newData.exists())",
+        ".validate": "newData.hasChildren(['name', 'ing', 'steps', 'by', 't']) && newData.child('t').val() === now && (root.child('foods').child($photo).exists() || root.child('drinks').child($photo).exists())",
+        "name": {
+          ".validate": "newData.isString() && newData.val().length <= 80"
+        },
+        "serves": {
+          ".validate": "newData.isString() && newData.val().length <= 30"
+        },
+        "time": {
+          ".validate": "newData.isString() && newData.val().length <= 30"
+        },
+        "ing": {
+          ".validate": "newData.isString() && newData.val().length <= 1800"
+        },
+        "steps": {
+          ".validate": "newData.isString() && newData.val().length <= 3500"
+        },
+        "tip": {
+          ".validate": "newData.isString() && newData.val().length <= 300"
+        },
+        "$other": {
+          ".validate": "$other === 'by' || $other === 't'"
         }
       }
     }

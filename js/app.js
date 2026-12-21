@@ -3,17 +3,17 @@ import { ref, onValue, get, push, update, remove, runTransaction, query, limitTo
 import { GoogleAuthProvider, signInWithPopup, onAuthStateChanged, signOut }
   from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
 import { db, auth, $, el, PLACEHOLDER, safeUrl, safeImg, userInfo, badge, toast, confirm2, resizeToDataUrl,
-  fetchWithTimeout, errMsg, state, canDelete, dayKey, USERS } from "./core.js?v=27";
-import { initCities } from "./cities.js?v=27";
-import { initPresence, renderPresence } from "./presence.js?v=27";
-import { initQuiz } from "./quiz.js?v=27";
-import { initHolidays, loadTodayHolidays } from "./holidays.js?v=27";
-import { initPanels, onPanelOpen, openPanel } from "./panels.js?v=27";
-import { initActivity, addActivity, dropActivity, commit, isNew } from "./activity.js?v=27";
-import { initPush } from "./push.js?v=27";
-import { initDiag } from "./diag.js?v=27";
-import { initPhotoExtras, showPhotoSide, hidePhotoSide, commentCount } from "./photo-extras.js?v=27";
-import { pickFilms, aiErrorText } from "./ai.js?v=27";
+  fetchWithTimeout, errMsg, state, canDelete, dayKey, USERS } from "./core.js?v=28";
+import { initCities } from "./cities.js?v=28";
+import { initPresence, renderPresence } from "./presence.js?v=28";
+import { initQuiz } from "./quiz.js?v=28";
+import { initHolidays, loadTodayHolidays } from "./holidays.js?v=28";
+import { initPanels, onPanelOpen, openPanel } from "./panels.js?v=28";
+import { initActivity, addActivity, dropActivity, commit, isNew } from "./activity.js?v=28";
+import { initPush } from "./push.js?v=28";
+import { initDiag } from "./diag.js?v=28";
+import { initPhotoExtras, showPhotoSide, hidePhotoSide, commentCount, openFilmComments } from "./photo-extras.js?v=28";
+import { pickFilms, aiErrorText } from "./ai.js?v=28";
 
 /* ── THEME ───────────────────────────────────────────────────────── */
 const themeBtn = $("theme-btn");
@@ -428,13 +428,17 @@ function mkFilm(f) {
   const meta = el("div", "film-meta");
   if (f.uploader) meta.appendChild(badge(f.uploader, "fbadge"));
   meta.appendChild(starLine(f.rating));
+  const nC = commentCount(f.id), cb = el("button", "fc-btn" + (nC ? " has" : ""), nC ? `💬 ${nC}` : "💬 Yorum yaz");
+  cb.type = "button"; cb.setAttribute("aria-label", `${f.title || "Film"} yorumları`);
+  cb.addEventListener("click", () => openFilmComments(f));
+  meta.appendChild(cb);
   info.append(t, meta);
   div.append(poster, info);
   if (canDelete(f)) {
     const d = el("button", "del-film-btn", "×"); d.setAttribute("aria-label", "Listeden sil"); d.title = "Sil";
     d.addEventListener("click", async () => {
       if (!await confirm2(`“${f.title || "Film"}” listeden silinsin mi?`)) return;
-      try { await commit(dropActivity({ [`films/${f.id}`]: null }, f.id)); toast("Film silindi", "inf"); } catch (e) { toast("Silinemedi: " + errMsg(e), "err"); }
+      try { await commit(dropActivity({ [`films/${f.id}`]: null, [`comments/${f.id}`]: null }, f.id)); toast("Film silindi", "inf"); } catch (e) { toast("Silinemedi: " + errMsg(e), "err"); }
     });
     div.appendChild(d);
   }
@@ -671,7 +675,7 @@ function setupGallery(inputId, dbPath, galleryId, moreId, emoji, type) {
         del.addEventListener("click", async e => {
           e.stopPropagation();
           if (!await confirm2("Bu fotoğrafı silmek istiyor musun?")) return;
-          const changes = dropActivity({ [`${dbPath}/${item.id}`]: null, [`comments/${item.id}`]: null, [`ai_food/${item.id}`]: null }, item.id);
+          const changes = dropActivity({ [`${dbPath}/${item.id}`]: null, [`comments/${item.id}`]: null, [`ai_food/${item.id}`]: null, [`ai_recipe/${item.id}`]: null }, item.id);
           if (item.thumb) changes[`photos_full/${item.id}`] = null;
           try { await commit(changes); toast("Fotoğraf silindi", "inf"); } catch (err) { toast("Silinemedi: " + errMsg(err), "err"); }
         });
@@ -749,6 +753,8 @@ function openFromHash() {
   setTimeout(() => openPanel(key), 150);
   history.replaceState(null, "", location.pathname);
   // a comment notification links to #food/<photoId>: open that photo
+  if (key === "films" && photoId && /^[\w-]+$/.test(photoId))
+    get(ref(db, `films/${photoId}`)).then(s => { if (s.exists()) openFilmComments({ id: photoId, ...s.val() }); }).catch(() => {});
   const path = { food: "foods", drink: "drinks" }[key];
   if (path && photoId && /^[\w-]+$/.test(photoId)) {
     get(ref(db, `${path}/${photoId}`)).then(s => { if (s.exists()) openLB([{ id: photoId, ...s.val() }], 0, path); }).catch(() => {});
@@ -765,7 +771,7 @@ onPanelOpen("holidays", () => initHolidays());
 function startData() {
   initActivity(() => { renderFilms(); foodGallery.render(); drinkGallery.render(); });
   initPush();
-  initPhotoExtras(() => { foodGallery.render(); drinkGallery.render(); });
+  initPhotoExtras(() => { foodGallery.render(); drinkGallery.render(); renderFilms(); });
   openFromHash();
   cities.subscribePhotos();
   initPresence();

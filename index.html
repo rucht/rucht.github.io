@@ -19,7 +19,7 @@
 <link rel="manifest" href="manifest.webmanifest"/>
 <link rel="preconnect" href="https://fonts.googleapis.com"/>
 <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet"/>
-<link rel="stylesheet" href="css/style.css?v=27"/>
+<link rel="stylesheet" href="css/style.css?v=28"/>
 </head>
 <body data-tab="home">
 
@@ -132,6 +132,34 @@
     <pre id="diag-out"></pre>
     <button type="button" class="push-secondary" id="diag-copy">Kopyala</button>
   </div>
+</div>
+
+<div class="modal-wrap" id="fc-modal">
+  <div class="modal-box fc-box">
+    <button class="modal-close" id="fc-close" aria-label="Kapat">×</button>
+    <h3 id="fc-film"></h3>
+    <div class="lbc-title" id="fc-title">💬 Yorumlar</div>
+    <div class="lbc-list" id="fc-list"></div>
+    <form class="lbc-form" id="fc-form" autocomplete="off">
+      <input id="fc-in" type="text" maxlength="300" placeholder="Yorum yaz…" enterkeyhint="send" aria-label="Yorum yaz">
+      <button id="fc-send" type="submit" aria-label="Gönder">➤</button>
+    </form>
+  </div>
+</div>
+
+<div class="modal-wrap" id="bq-modal">
+  <form class="modal-box bq-box" id="bq-form" autocomplete="off">
+    <button type="button" class="modal-close" id="bq-close" aria-label="Kapat">×</button>
+    <h3>✍️ Bonus soru yaz</h3>
+    <p class="bq-hint">Yazdığın soru, sıradaki boş günde herkese bonus soru olarak çıkar (✕2 puan). Sen kendi soruna cevap veremezsin. O güne kadar soruyu senden başka kimse göremez.</p>
+    <label class="bq-label" for="bq-q">Soru <span id="bq-count"></span></label>
+    <textarea id="bq-q" rows="3" maxlength="200" placeholder="ör. Türkiye'nin en uzun kıyı şeridine sahip ili hangisidir?"></textarea>
+    <div class="bq-label" id="bq-ol">Şıklar <span>doğru olanın harfine dokun</span></div>
+    <div id="bq-opts" role="radiogroup" aria-labelledby="bq-ol"></div>
+    <ul id="bq-checks" hidden></ul>
+    <div id="bq-ai" hidden></div>
+    <button type="submit" class="qz-send" id="bq-send">Sorumu gönder</button>
+  </form>
 </div>
 
 <div id="app-layout">
@@ -280,6 +308,6 @@
   <button class="tab" data-tab="wheel"><span>🎰</span>Çark</button>
 </nav>
 
-<script type="module" src="js/app.js?v=27"></script>
+<script type="module" src="js/app.js?v=28"></script>
 </body>
 </html>

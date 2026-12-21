@@ -1,132 +1,266 @@
-// "Günün Soruları": two Kim Milyoner-style questions per day (Turkey time), one answer per question.
-// As soon as someone has answered both, they see the correct answers, what everyone picked,
-// and the scoreboard updates right away. Answers live in the database under trivia/<day>/<name>/<0|1>.
-import { ref, onValue, set, serverTimestamp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-database.js";
-import { db, $, el, badge, toast, errMsg, state, trDayKey, USERS } from "./core.js?v=27";
-import { START, PER_DAY, dayEnd, afterReset, questionsFor, scoresFrom } from "./quiz-core.js?v=27";
+// "Günün Soruları": two Kim Milyoner-style questions per day (Turkey time), one answer per question,
+// plus a bonus question written by a friend (✕2 points). Questions and answers live in the database and
+// open up step by step: a day's questions when the day begins, its answers once you've answered.
+// Rules and points: quiz-core.js. Writing a bonus question: bonus-form.js.
+import { ref, onValue, get, set, serverTimestamp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-database.js";
+import { db, $, el, badge, toast, errMsg, state, trDayKey, USERS } from "./core.js?v=28";
+import { START, PER_DAY, BONUS_POINTS, addDays, dayEnd, afterReset, valid, scoresFrom, streakOf } from "./quiz-core.js?v=28";
+import { initBonusForm, openBonusForm, withdrawBonus } from "./bonus-form.js?v=28";
 
 const LETTERS = ["A", "B", "C", "D"];
+const ctx = { trivia: {}, keys: {}, slots: {}, bonusAns: {}, bonusKeys: {} };
+const days = {}, bonus = {};                  // loaded questions: days[<day>] = [{c,q,o}] | null, bonus[<day>] = {q,o}
+let started = false, picked = null, bPicked = null, ready = false, dayError = "";
 
-let data = {}, started = false, picked = null;
+/* ── loading ─────────────────────────────────────────────────────── */
+// Answers of finished days never change, so they're remembered on the device.
+const LS = "quiz:keys";
+let store = { d: {}, b: {} };
+try { const s = JSON.parse(localStorage.getItem(LS) || "null"); if (s?.d && s?.b) store = s; } catch {}
+const saveStore = () => { try { localStorage.setItem(LS, JSON.stringify(store)); } catch {} };
+
+const wait = ms => new Promise(r => setTimeout(r, ms));
+// Right after answering, the database may need a moment before it opens the answer: try a few times.
+async function read(path, tries = 1) {
+  for (let i = 1; ; i++) {
+    try { return (await get(ref(db, path))).val(); }
+    catch (e) { if (i >= tries) throw e; await wait(700 * i); }
+  }
+}
+const me = () => state.me?.name;
+const answered = (k, n = me()) => [0, 1].every(i => ctx.trivia[k]?.[n]?.[i] != null && afterReset(ctx.trivia[k][n][i], k));
+
+let loading = null, again = false;
+function load() {                              // one run at a time; a change during a run triggers one more
+  if (loading) { again = true; return loading; }
+  loading = (async () => { do { again = false; await loadOnce(); render(); } while (again); })().finally(() => { loading = null; });
+  return loading;
+}
+async function loadOnce() {
+  if (!me()) return;
+  const today = trDayKey(), jobs = [];
+  if (days[today] === undefined) jobs.push(read(`quiz_days/${today}/q`, 2)
+    .then(v => { days[today] = v ? Object.values(v) : null; dayError = ""; }).catch(e => { dayError = errMsg(e); }));
+  for (let k = START; k <= today; k = addDays(k, 1)) {
+    if (ctx.keys[k]) continue;
+    if (store.d[k]) { ctx.keys[k] = store.d[k]; continue; }
+    if (k === today && !answered(k)) continue;
+    const day = k;
+    jobs.push(read(`quiz_keys/${day}`, day === today ? 5 : 1)
+      .then(v => { if (v) { ctx.keys[day] = Object.values(v); if (day < today) { store.d[day] = ctx.keys[day]; } } }).catch(() => {}));
+  }
+  for (const [k, s] of Object.entries(ctx.slots)) {
+    if (k > today) continue;
+    if (k === today && bonus[k] === undefined) jobs.push(read(`bonus/${k}`, 2).then(v => { if (v) bonus[k] = { q: v.q, o: Object.values(v.o || {}) }; }).catch(() => {}));
+    if (typeof ctx.bonusKeys[k] === "number") continue;
+    if (typeof store.b[k] === "number") { ctx.bonusKeys[k] = store.b[k]; continue; }
+    if (k === today && s.by !== me() && !ctx.bonusAns[k]?.[me()]) continue;
+    jobs.push(read(`bonus_keys/${k}`, k === today ? 5 : 1)
+      .then(v => { if (typeof v === "number") { ctx.bonusKeys[k] = v; if (k < today) store.b[k] = v; } }).catch(() => {}));
+  }
+  if (jobs.length) { await Promise.all(jobs); saveStore(); }
+  ready = true;
+}
 
 export function initQuiz() {
   if (started) return; started = true;
-  onValue(ref(db, "trivia"), s => { data = s.val() || {}; render(); },
-    e => { $("quiz-body").textContent = "Sorular yüklenemedi: " + errMsg(e); });
+  initBonusForm({ slots: () => ctx.slots });
+  const watch = (path, field) => onValue(ref(db, path), s => { ctx[field] = s.val() || {}; render(); load(); },
+    e => { if (field === "trivia") $("quiz-body").textContent = "Sorular yüklenemedi: " + errMsg(e); });
+  watch("trivia", "trivia"); watch("bonus_slots", "slots"); watch("bonus_ans", "bonusAns");
   let lastKey = trDayKey();
-  setInterval(() => { const k = trDayKey(); if (k !== lastKey) { lastKey = k; picked = null; render(); } else updateCountdown(); }, 30000);
+  setInterval(() => {
+    const k = trDayKey();
+    if (k !== lastKey) { lastKey = k; picked = bPicked = null; load(); }
+    else if (days[k] === undefined) load();     // not open yet (this device's clock runs ahead) or no connection
+    else updateCountdown();
+  }, 30000);
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && trDayKey() !== lastKey) { lastKey = trDayKey(); picked = bPicked = null; load(); } });
 }
 
+/* ── small pieces ────────────────────────────────────────────────── */
 function updateCountdown() {
   const c = $("quiz-countdown"); if (!c) return;
   const ms = dayEnd(trDayKey()) - Date.now(), h = Math.floor(ms / 3600e3), m = Math.floor(ms % 3600e3 / 60000);
   c.textContent = `Yeni sorular ${h ? h + " sa " : ""}${m} dk sonra`;
 }
-
-function scores() { return scoresFrom(data, trDayKey()); }
-
 function optionButton(text, i, cls) {
   const b = el("button", "qz-opt " + (cls || "")); b.type = "button";
   b.append(el("span", "qz-letter", LETTERS[i]), el("span", "qz-otext", text));
   return b;
 }
-
-function render() {
-  const box = $("quiz-body"); if (!box || !state.me) return;
-  box.innerHTML = "";
-  const today = trDayKey(), qs = questionsFor(today);
-  // drop answers that were given before a reset of this day
-  const todayData = {};
-  Object.entries(data[today] || {}).forEach(([n, ans]) => {
-    const kept = {};
-    [0, 1].forEach(i => { if (ans?.[i] != null && afterReset(ans[i], today)) kept[i] = ans[i]; });
-    if (Object.keys(kept).length) todayData[n] = kept;
+// The four options as buttons to choose from
+function chooser(options, chosen, onPick) {
+  const opts = el("div", "qz-opts");
+  options.forEach((o, i) => {
+    const b = optionButton(o, i, chosen === i ? "picked" : "");
+    b.addEventListener("click", () => onPick(i));
+    opts.appendChild(b);
   });
-  const mine = todayData[state.me.name] || {};
-  const next = [0, 1].find(i => mine[i] == null);          // index of the question still to answer
-  const done = next === undefined;
+  return opts;
+}
+function sendButton(chosen, path, onSaved) {
+  const send = el("button", "qz-send", chosen == null ? "Bir şık seç" : `${LETTERS[chosen]} şıkkı, son kararım!`);
+  send.type = "button"; send.disabled = chosen == null;
+  send.addEventListener("click", async () => {
+    if (chosen == null) return;
+    send.disabled = true; send.textContent = "⏳";
+    try { await set(ref(db, path), { a: chosen, t: serverTimestamp() }); onSaved(); render(); load(); }
+    catch (e) { toast("Kaydedilemedi: " + errMsg(e), "err"); send.disabled = false; send.textContent = "Tekrar dene"; }
+  });
+  return send;
+}
+// The four options with the right one marked, my pick, and who picked what. picks = { name: option index }
+function results(options, correct, picks) {
+  const opts = el("div", "qz-opts");
+  options.forEach((o, i) => {
+    const row = optionButton(o, i, "static" + (i === correct ? " correct" : picks[me()] === i ? " wrong" : "")); row.disabled = true;
+    if (i === correct) row.querySelector(".qz-letter").textContent = "✓";
+    const who = el("span", "qz-pickers");
+    Object.entries(picks).forEach(([n, a]) => { if (a === i) who.appendChild(badge(n, "qz-badge")); });
+    row.appendChild(who); opts.appendChild(row);
+  });
+  return opts;
+}
+// 🔥, 🔥🔥, 🔥🔥🔥 …; long streaks also get a number so the row stays short
+function flames(n) {
+  const s = el("span", "qz-fire"); s.title = `${n} gün üst üste 2/2`; s.setAttribute("aria-label", s.title);
+  for (let i = 0; i < Math.min(n, 5); i++) s.appendChild(el("i", null, "🔥"));
+  if (n > 5) s.appendChild(el("b", null, String(n)));
+  return s;
+}
+const MONTHS = ["Oca", "Şub", "Mar", "Nis", "May", "Haz", "Tem", "Ağu", "Eyl", "Eki", "Kas", "Ara"];
+const dayText = k => k === addDays(trDayKey(), 1) ? "yarın" : `${Number(k.slice(8))} ${MONTHS[Number(k.slice(5, 7)) - 1]}`;
 
-  const card = el("div", "qz-card");
-  const head = el("div", "qz-head");
-  const count = el("span", "qz-count"); count.id = "quiz-countdown";
-  head.append(el("span", "qz-tag", done ? "📅 Bugünün soruları" : `📅 Soru ${next + 1} / ${PER_DAY} · ${qs[next].cat}`), count);
+/* ── the two daily questions ─────────────────────────────────────── */
+function dailyCard(today, todayData) {
+  const card = el("div", "qz-card"), qs = days[today], mine = todayData[me()] || {};
+  if (!qs) {
+    card.appendChild(el("p", "qz-note", qs === null ? "Bugün için soru yok. Yeni sorular hazırlanıyor!"
+      : dayError ? "Sorular açılamadı: " + dayError + ". Birazdan tekrar denenecek." : "Sorular yükleniyor…"));
+    return card;
+  }
+  const next = [0, 1].find(i => mine[i] == null), done = next === undefined;
+  const head = el("div", "qz-head"), count = el("span", "qz-count"); count.id = "quiz-countdown";
+  head.append(el("span", "qz-tag", done ? "📅 Bugünün soruları" : `📅 Soru ${next + 1} / ${PER_DAY} · ${qs[next].c}`), count);
   card.appendChild(head);
-
   if (!done) {
-    const q = qs[next];
-    card.appendChild(el("div", "qz-q", q.q));
-    const opts = el("div", "qz-opts");
-    q.options.forEach((o, i) => {
-      const b = optionButton(o, i, picked === i ? "picked" : "");
-      b.addEventListener("click", () => { picked = i; render(); });
-      opts.appendChild(b);
-    });
-    card.appendChild(opts);
-    const send = el("button", "qz-send", picked == null ? "Bir şık seç" : `${LETTERS[picked]} şıkkı, son kararım!`);
-    send.type = "button"; send.disabled = picked == null;
-    send.addEventListener("click", async () => {
-      if (picked == null) return;
-      const choice = picked;
-      send.disabled = true; send.textContent = "⏳";
-      try {
-        await set(ref(db, `trivia/${today}/${state.me.name}/${next}`), { a: choice, t: serverTimestamp() });
-        picked = null;
-      } catch (e) { toast("Kaydedilemedi: " + errMsg(e), "err"); send.disabled = false; send.textContent = "Tekrar dene"; }
-    });
-    card.append(send, el("p", "qz-note", next === 0
-      ? "Her sorunun tek cevap hakkı var. İki soruyu bitirince cevaplar ve puanlar hemen açılır."
-      : "Son soru! Cevaplayınca sonuçları göreceksin."));
-
-    const finished = Object.entries(todayData).filter(([, a]) => a?.[0] != null && a?.[1] != null).map(([n]) => n);
+    card.append(el("div", "qz-q", qs[next].q), chooser(qs[next].o, picked, i => { picked = i; render(); }),
+      sendButton(picked, `trivia/${today}/${me()}/${next}`, () => { picked = null; }),
+      el("p", "qz-note", next === 0 ? "Her sorunun tek cevap hakkı var. İki soruyu bitirince cevaplar ve puanlar hemen açılır." : "Son soru! Cevaplayınca sonuçları göreceksin."));
+    const finished = Object.keys(todayData).filter(n => todayData[n][0] != null && todayData[n][1] != null);
     if (finished.length) {
       const w = el("div", "qz-who"); w.appendChild(el("span", null, "Bugün bitirenler: "));
       finished.forEach(n => w.appendChild(badge(n, "qz-badge")));
       card.appendChild(w);
     }
-  } else {
-    // results: both questions with the right answer, my pick and everyone's picks
-    const myRight = qs.filter((q, i) => mine[i]?.a === q.correct).length;
-    card.appendChild(el("div", "qz-result", myRight === 2 ? "🎉 2/2 · Harikasın!" : myRight === 1 ? "👍 1/2 · Fena değil!" : "😅 0/2 · Yarın telafi edersin!"));
-    qs.forEach((q, qi) => {
-      const block = el("div", "qz-review");
-      block.append(el("div", "qz-mini", `${qi + 1}. soru · ${q.cat}`), el("div", "qz-q small", q.q));
-      const opts = el("div", "qz-opts");
-      q.options.forEach((o, i) => {
-        const cls = ["static"];
-        if (i === q.correct) cls.push("correct");
-        else if (mine[qi]?.a === i) cls.push("wrong");
-        const row = optionButton(o, i, cls.join(" ")); row.disabled = true;
-        if (i === q.correct) row.querySelector(".qz-letter").textContent = "✓";
-        const who = el("span", "qz-pickers");
-        Object.entries(todayData).forEach(([n, a]) => { if (a?.[qi]?.a === i) who.appendChild(badge(n, "qz-badge")); });
-        row.appendChild(who);
-        opts.appendChild(row);
-      });
-      block.appendChild(opts);
-      card.appendChild(block);
-    });
+    return card;
   }
-  box.appendChild(card);
+  const keys = ctx.keys[today];
+  if (!keys) { card.appendChild(el("p", "qz-note", "Cevaplar açılıyor…")); return card; }
+  const right = [0, 1].filter(i => mine[i].a === keys[i]).length;
+  card.appendChild(el("div", "qz-result", right === 2 ? "🎉 2/2 · Harikasın!" : right === 1 ? "👍 1/2 · Fena değil!" : "😅 0/2 · Yarın telafi edersin!"));
+  const streak = streakOf(ctx, me(), today);
+  if (streak) {
+    const s = el("div", "qz-streak"); s.append(flames(streak), el("span", null, streak === 1 ? "Seri başladı! Yarın da 2/2 yap, büyüsün." : `${streak} gün üst üste 2/2!`));
+    card.appendChild(s);
+  }
+  qs.forEach((q, qi) => {
+    const picks = Object.fromEntries(Object.entries(todayData).filter(([, a]) => a[qi] != null).map(([n, a]) => [n, a[qi].a]));
+    const block = el("div", "qz-review");
+    block.append(el("div", "qz-mini", `${qi + 1}. soru · ${q.c}`), el("div", "qz-q small", q.q), results(q.o, keys[qi], picks));
+    card.appendChild(block);
+  });
+  return card;
+}
 
-  // scoreboard (always visible, updates instantly)
-  const pts = scores();
-  const rows = Object.entries(pts).filter(([n]) => USERS.some(u => u.name === n))
-    .sort((a, b) => b[1].ok - a[1].ok || a[1].played - b[1].played);
+/* ── the bonus question of a friend ──────────────────────────────── */
+function bonusCard(today) {
+  const slot = ctx.slots[today], b = bonus[today];
+  if (!slot || !b) return null;
+  const mineQ = slot.by === me(), key = ctx.bonusKeys[today], ans = ctx.bonusAns[today] || {}, my = ans[me()];
+  const picks = Object.fromEntries(Object.entries(ans).filter(([n]) => n !== slot.by).map(([n, a]) => [n, a.a]));
+  const card = el("div", "qz-card bonus"), head = el("div", "qz-head"), by = el("span", "qz-asker");
+  by.append(el("span", null, "Soran:"), badge(slot.by, "qz-badge"));
+  head.append(el("span", "qz-tag", `⭐ Bonus soru · ✕${BONUS_POINTS} puan`), by);
+  card.append(head, el("div", "qz-q", b.q));
+  if (mineQ) {
+    const n = Object.keys(picks).length, ok = Object.values(picks).filter(a => a === key).length;
+    card.append(results(b.o, key, picks), el("p", "qz-note", n ? `Bugünün bonus sorusu senden! ${n} kişi cevapladı, ${ok} kişi bildi.` : "Bugünün bonus sorusu senden! Henüz cevaplayan yok."));
+  } else if (!my) {
+    card.append(chooser(b.o, bPicked, i => { bPicked = i; render(); }),
+      sendButton(bPicked, `bonus_ans/${today}/${me()}`, () => { bPicked = null; }),
+      el("p", "qz-note", `Tek cevap hakkın var, doğru bilirsen ${BONUS_POINTS} puan.`));
+  } else if (typeof key !== "number") card.appendChild(el("p", "qz-note", "Cevap açılıyor…"));
+  else {
+    card.appendChild(el("div", "qz-result", my.a === key ? `🌟 Doğru! +${BONUS_POINTS} puan` : "🙈 Bu sefer olmadı"));
+    card.appendChild(results(b.o, key, picks));
+  }
+  return card;
+}
+// Write your own question / your question waiting in line / who's next
+function askRow(today) {
+  const box = el("div", "qz-ask"), future = Object.entries(ctx.slots).filter(([k]) => k > today).sort(([a], [b]) => a < b ? -1 : 1);
+  const mine = future.find(([, s]) => s.by === me());
+  if (mine) {
+    const back = el("button", "qz-link", "Geri çek"); back.type = "button";
+    back.addEventListener("click", () => withdrawBonus(mine[0]));
+    box.append(el("span", null, `✍️ Yazdığın soru hazır, ${dayText(mine[0])} yayında.`), back);
+  } else {
+    const b = el("button", "qz-askbtn", "✍️ Bonus soru yaz"); b.type = "button";
+    b.addEventListener("click", () => openBonusForm());
+    box.append(b, el("span", "qz-asknote", "Bir günün bonus sorusunu sen sor"));
+  }
+  const others = future.filter(([, s]) => s.by !== me());
+  if (others.length) {
+    const q = el("div", "qz-queue"); q.appendChild(el("span", null, "Sırada:"));
+    others.slice(0, 4).forEach(([k, s]) => q.append(badge(s.by, "qz-badge"), el("span", null, dayText(k))));
+    box.appendChild(q);
+  }
+  return box;
+}
+
+/* ── scoreboard ──────────────────────────────────────────────────── */
+function board(today, todayData) {
   const sb = el("div", "qz-board");
   sb.appendChild(el("div", "qz-board-title", "🏆 Puan durumu"));
+  if (!ready) { sb.appendChild(el("p", "qz-note", "Yükleniyor…")); return sb; }
+  const pts = scoresFrom(ctx, today);
+  const rows = Object.entries(pts).filter(([n]) => USERS.some(u => u.name === n)).sort((a, b) => b[1].ok - a[1].ok || a[1].played - b[1].played);
   if (!rows.length) sb.appendChild(el("p", "qz-note", "İlk cevaplar gelince tablo burada oluşacak."));
-  const medals = ["🥇", "🥈", "🥉"];
+  const medals = ["🥇", "🥈", "🥉"], hidden = !ctx.keys[today];
   rows.forEach(([n, p], i) => {
-    const r = el("div", "qz-row");
-    r.append(el("span", "qz-rank", (p.ok > 0 && medals[i]) || `${i + 1}.`), badge(n, "qz-badge"),
-      el("span", "qz-today", p.today ? `+${p.today} bugün` : ""),
+    const r = el("div", "qz-row"), done = todayData[n]?.[0] != null && todayData[n]?.[1] != null;
+    r.append(el("span", "qz-rank", (p.ok > 0 && medals[i]) || `${i + 1}.`), badge(n, "qz-badge"));
+    if (p.streak) r.appendChild(flames(p.streak));
+    r.append(el("span", "qz-today", p.today ? `+${p.today} bugün` : hidden && done ? "✓ oynadı" : ""),
       el("span", "qz-pts", `${p.ok} puan`), el("span", "qz-played", `${p.played} soru`));
     sb.appendChild(r);
   });
-  box.appendChild(sb);
+  const bonusHidden = ctx.slots[today] && typeof ctx.bonusKeys[today] !== "number" && Object.keys(ctx.bonusAns[today] || {}).length;
+  if ((hidden && Object.keys(todayData).length) || bonusHidden) sb.appendChild(el("p", "qz-note", "Bugünün puanları, sen cevaplayınca tabloya eklenir."));
+  return sb;
+}
 
-  const meta = $("quiz-meta");
-  meta.textContent = done ? `✓ Bugün ${qs.filter((q, i) => mine[i]?.a === q.correct).length}/2` : next === 0 ? "❗ 2 yeni soru seni bekliyor" : "❗ 1 soru kaldı";
-  meta.classList.toggle("alert", !done);
+/* ── render ──────────────────────────────────────────────────────── */
+function render() {
+  const box = $("quiz-body"); if (!box || !me()) return;
+  const today = trDayKey(), todayData = {};
+  Object.entries(ctx.trivia[today] || {}).forEach(([n, ans]) => {
+    const kept = {}; [0, 1].forEach(i => { if (valid(ans?.[i], today)) kept[i] = ans[i]; });
+    if (Object.keys(kept).length) todayData[n] = kept;
+  });
+  box.innerHTML = "";
+  const bc = bonusCard(today);
+  box.appendChild(dailyCard(today, todayData));
+  if (bc) box.appendChild(bc);
+  box.append(askRow(today), board(today, todayData));
+
+  const mine = todayData[me()] || {}, left = days[today] ? [0, 1].filter(i => mine[i] == null).length : 0;
+  const bonusLeft = bc && ctx.slots[today].by !== me() && !ctx.bonusAns[today]?.[me()];
+  const meta = $("quiz-meta"), keys = ctx.keys[today];
+  meta.textContent = left === 2 ? `❗ 2 yeni soru${bonusLeft ? " + bonus" : ""} seni bekliyor` : left === 1 ? "❗ 1 soru kaldı"
+    : bonusLeft ? "⭐ Bonus soru seni bekliyor" : keys && days[today] ? `✓ Bugün ${[0, 1].filter(i => mine[i]?.a === keys[i]).length}/2` : "";
+  meta.classList.toggle("alert", !!(left || bonusLeft));
   updateCountdown();
 }

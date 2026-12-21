@@ -1,11 +1,12 @@
 // Gemini (Google's AI) through Firebase AI Logic. No API key lives in this code: Firebase routes the
-// request through the project. Used for "Bu ne yemeği?" on photos and the mood-based film picker.
+// request through the project. Used for "Bu ne yemeği?" and
+// "Tarifini ver" on photos, the mood-based film picker, and checking friends' bonus questions.
 import { getAI, getGenerativeModel, GoogleAIBackend, Schema }
   from "https://www.gstatic.com/firebasejs/13.5.1/firebase-ai.js";
 import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
 import { initializeAppCheck, ReCaptchaEnterpriseProvider }
   from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app-check.js";
-import { AI_FIREBASE_CONFIG, AI_APP_CHECK_SITE_KEY } from "./config.js?v=27";
+import { AI_FIREBASE_CONFIG, AI_APP_CHECK_SITE_KEY } from "./config.js?v=28";
 
 // The AI runs in a separate, billing-free Firebase project ("fortunately-ai") on Google's free
 // Gemini tier, so it can never cost money. Free-tier limits only pause requests for a while.
@@ -101,6 +102,48 @@ export async function pickFilms(mood, films) {
   const picks = (r.picks || []).map(p => ({ film: films[Number(p.n) - 1], reason: String(p.reason || "").slice(0, 200) }))
     .filter(p => p.film).filter((p, i, a) => a.findIndex(x => x.film === p.film) === i).slice(0, 3);
   return { picks, note: String(r.note || "").slice(0, 200) };
+}
+
+/* ── "Tarifini ver" ──────────────────────────────────────────────── */
+const RECIPE_SCHEMA = Schema.object({
+  properties: {
+    possible: Schema.boolean({ description: "Evde yapılabilen bir şeyse true; hazır/paketli ürünse (ör. şişe bira, gazoz) false" }),
+    serves: Schema.string({ description: "Kaç kişilik, ör. '4 kişilik'" }),
+    time: Schema.string({ description: "Toplam süre, ör. '45 dk'" }),
+    ing: Schema.array({ items: Schema.string({ description: "Ölçüsüyle bir malzeme, ör. '500 g ıspanak'" }) }),
+    steps: Schema.array({ items: Schema.string({ description: "Bir yapım adımı, 1-2 kısa cümle, numarasız" }) }),
+    tip: Schema.string({ description: "Tek cümlelik püf noktası" }),
+  },
+  optionalProperties: ["tip"],
+});
+const RECIPE_SYSTEM = "Sen deneyimli bir ev aşçısısın ve Türk bir arkadaş grubuna tarif veriyorsun. Klasik, denenmiş bir ev tarifi ver; " +
+  "ölçüler gram, ml, su bardağı ve kaşık olsun, fırın sıcaklığı °C. En fazla 14 malzeme, 4-9 adım. Malzeme listesindeki her şey adımlarda geçsin. " +
+  "Et, tavuk, balık ve yumurtada güvenli pişirmeyi belirt. Kısa, doğal Türkçe.";
+
+export async function dishRecipe(info, kind) {
+  const r = await generateJson([{ text: `${kind === "drink" ? "İçecek" : "Yemek"}: ${info.name}${info.origin ? ` (${info.origin})` : ""}\n${info.about || ""}\n\nBunun tarifini ver.` }],
+    RECIPE_SCHEMA, RECIPE_SYSTEM);
+  const line = (x, n) => String(x || "").replace(/\s+/g, " ").trim().slice(0, n);
+  const ing = (r.ing || []).map(x => line(x, 110)).filter(Boolean).slice(0, 16), steps = (r.steps || []).map(x => line(x, 340)).filter(Boolean).slice(0, 10);
+  if (r.possible === false || !ing.length || !steps.length) return null;
+  return { serves: line(r.serves, 30), time: line(r.time, 30), ing: ing.join("\n"), steps: steps.join("\n"), tip: line(r.tip, 300) };
+}
+
+/* ── a friend's bonus question: second pair of eyes ──────────────── */
+const REVIEW_SCHEMA = Schema.object({
+  properties: {
+    ok: Schema.boolean({ description: "Soru olduğu gibi sorulabilirse true" }),
+    issues: Schema.array({ items: Schema.string({ description: "Bir sorun, tek kısa cümle, Türkçe" }) }),
+  },
+});
+const REVIEW_SYSTEM = "Dört şıklı bir bilgi yarışması sorusunu kontrol ediyorsun. Yalnızca gerçek sorunları yaz: işaretli cevap yanlışsa, birden fazla şık doğruysa, " +
+  "hiçbir şık doğru değilse, soru belirsizse ya da cevabı zamanla değişiyorsa, ciddi yazım hatası varsa, biri için kırıcıysa. " +
+  "Soru arkadaş grubunun kendisi hakkındaysa (kişisel anılar, gruptaki isimler) doğruluğunu bilemezsin; o zaman doğruluğu sorun olarak yazma. " +
+  "Emin olmadığın bir bilgiyi yanlış diye yazma. Zorluk, üslup ya da küçük noktalama hakkında yorum yapma. Sorun yoksa ok=true ve issues boş.";
+
+export async function reviewQuestion(q, opts, correct) {
+  const r = await generateJson([{ text: `Soru: ${q}\n${opts.map((o, i) => `${"ABCD"[i]}) ${o}`).join("\n")}\nİşaretlenen doğru cevap: ${"ABCD"[correct]}) ${opts[correct]}` }], REVIEW_SCHEMA, REVIEW_SYSTEM);
+  return { ok: r.ok !== false, issues: (r.issues || []).map(x => String(x).slice(0, 220)).filter(Boolean).slice(0, 3) };
 }
 
 export function aiErrorText(e) {

@@ -74,48 +74,48 @@ function buildSend(a, id, tokensByName, recentActivity) {
 function buildCommentSends(c, cid, photo, allComments, tokensByName) {
   if (!c || typeof c.by !== "string" || typeof c.text !== "string" || !photo) return [];
   const text = c.text.length > 90 ? c.text.slice(0, 88) + "…" : c.text;
+  const film = photo.type === "film", title = String(photo.title || "film").slice(0, 60);
   const kind = photo.type === "drink" ? "içecek" : "yemek";
-  const link = `${SITE}#${photo.type}/${photo.id}`;
+  const link = `${SITE}#${film ? "films" : photo.type}/${photo.id}`;
   const tag = `comment-${photo.id}`;
   const sends = [];
   const owner = photo.uploader;
   if (owner && owner !== c.by) {
     const t = tokensOf(tokensByName, [owner]);
-    if (t.length) sends.push({ targets: t, message: webpushMessage(t, `💬 ${c.by} ${kind} fotoğrafına yorum yaptı: “${text}”`, { tag, link }) });
+    if (t.length) sends.push({ targets: t, message: webpushMessage(t, film ? `💬 ${c.by}, eklediğin ${title} için yazdı: “${text}”` : `💬 ${c.by} ${kind} fotoğrafına yorum yaptı: “${text}”`, { tag, link }) });
   }
   const others = [...new Set(Object.entries(allComments || {}).filter(([k]) => k !== cid).map(([, x]) => x && x.by))]
     .filter(n => n && n !== c.by && n !== owner);
   const t2 = tokensOf(tokensByName, others);
   if (t2.length) {
-    sends.push({ targets: t2, message: webpushMessage(t2, `💬 Yorum yaptığın ${kind} fotoğrafına ${c.by} yazdı: “${text}”`, { tag, link }) });
+    sends.push({ targets: t2, message: webpushMessage(t2, film ? `💬 ${title} yorumlarına ${c.by} yazdı: “${text}”` : `💬 Yorum yaptığın ${kind} fotoğrafına ${c.by} yazdı: “${text}”`, { tag, link }) });
   }
   return sends;
 }
 
-// Midnight (Turkey): new questions + yesterday's results and the overall leader.
-function quizDailyText(trivia, yesterdayKey, quiz) {
-  const qs = quiz.questionsFor(yesterdayKey);
-  const day = (trivia || {})[yesterdayKey] || {};
+// Midnight (Turkey): new questions + yesterday's results, the leader, and today's bonus question.
+// ctx = { trivia, keys, slots, bonusAns, bonusKeys } (see quiz/quiz-core.mjs)
+function quizDailyText(ctx, yesterdayKey, quiz) {
   const byScore = { 2: [], 1: [], 0: [] };
-  for (const [name, ans] of Object.entries(day)) {
-    const valid = [0, 1].filter(i => quiz.valid(ans && ans[i], yesterdayKey));
-    if (valid.length < 2) continue;                 // only people who finished both
-    const right = valid.filter(i => ans[i].a === qs[i].correct).length;
-    byScore[right].push(name);
+  for (const name of Object.keys((ctx.trivia || {})[yesterdayKey] || {})) {
+    const right = quiz.dayResult(ctx, yesterdayKey, name);      // null: didn't finish both
+    if (right !== null) byScore[right].push(name);
   }
   const parts = [];
   if (byScore[2].length) parts.push(`${listNames(byScore[2])} 2/2 🎯`);
   if (byScore[1].length) parts.push(`${listNames(byScore[1])} 1/2`);
   if (byScore[0].length) parts.push(`${listNames(byScore[0])} 0/2`);
-  const pts = Object.entries(quiz.scoresFrom(trivia, yesterdayKey)).sort((a, b) => b[1].ok - a[1].ok || a[1].played - b[1].played);
+  const pts = Object.entries(quiz.scoresFrom(ctx, yesterdayKey)).sort((a, b) => b[1].ok - a[1].ok || a[1].played - b[1].played);
   let leader = "";
   if (pts.length && pts[0][1].ok > 0) {
     const top = pts.filter(([, p]) => p.ok === pts[0][1].ok).map(([n]) => n);
     leader = ` · Lider: ${listNames(top)} (${pts[0][1].ok})`;
   }
-  return parts.length
+  const asker = ((ctx.slots || {})[quiz.addDays(yesterdayKey, 1)] || {}).by;
+  const bonus = asker ? ` · ⭐ Bonus soru: ${asker} soruyor (x2)` : "";
+  return (parts.length
     ? `🧠 Yeni sorular hazır! Dün: ${parts.join(", ")}${leader}`
-    : `🧠 Yeni sorular hazır! Bugünün 2 sorusu seni bekliyor${leader}`;
+    : `🧠 Yeni sorular hazır! Bugünün 2 sorusu seni bekliyor${leader}`) + bonus;
 }
 
 // 19:00 Turkey: who still has to answer today (among people with notifications on).

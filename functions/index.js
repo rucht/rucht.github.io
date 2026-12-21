@@ -1,7 +1,7 @@
 // Fortunately – push notifications.
 //  • notifyOnActivity: a friend added a photo, film or calendar event → everyone else
-//  • notifyOnComment: a comment on a photo → the photo's owner + earlier commenters
-//  • quizDaily (00:00 Turkey time): new questions + yesterday's results and the leader → everyone
+//  • notifyOnComment: a comment on a photo or film → its owner + earlier commenters
+//  • quizDaily (00:00 Turkey time): new questions, yesterday's results, the leader, today's bonus question → everyone
 //  • quizReminder (19:00 Turkey time): today's questions not answered yet → only those people
 // Safety limits: at most DAILY_CAP notifications per day, photo bursts merged into one,
 // at most 2 copies of a function at once.
@@ -19,7 +19,7 @@ setGlobalOptions({ region: "europe-west1", maxInstances: 2, memory: "256MiB", ti
 const DB_INSTANCE = "unfortunately-8bbc7-default-rtdb";
 const TZ = "Europe/Istanbul";
 const root = () => getDatabase().ref();
-const loadQuiz = () => import("./quiz/quiz-core.mjs");   // same quiz logic as the website
+const loadQuiz = () => import("./quiz/quiz-core.mjs");   // same quiz rules as the website; answers are in the database
 
 // Count against the shared daily cap; false when the cap is reached.
 async function takeQuota(n = 1) {
@@ -73,16 +73,18 @@ exports.notifyOnActivity = onValueCreated({ ref: "/activity/{id}", instance: DB_
 exports.notifyOnComment = onValueCreated({ ref: "/comments/{photo}/{cid}", instance: DB_INSTANCE }, async event => {
   const c = event.data.val(), { photo, cid } = event.params;
   if (!c || (typeof c.t === "number" && Date.now() - c.t > 15 * 60e3)) return;
-  const [food, drink, thread, tokSnap] = await Promise.all([
+  const [food, drink, film, thread, tokSnap] = await Promise.all([
     root().child(`foods/${photo}/uploader`).get(),
     root().child(`drinks/${photo}/uploader`).get(),
+    root().child(`films/${photo}`).get(),
     root().child(`comments/${photo}`).get(),
     root().child("push_tokens").get(),
   ]);
-  const type = food.exists() ? "food" : drink.exists() ? "drink" : null;
-  if (!type) return;
-  const sends = L.buildCommentSends(c, cid, { id: photo, type, uploader: (food.exists() ? food : drink).val() },
-    thread.val(), tokSnap.val());
+  const f = film.val();
+  const target = food.exists() ? { type: "food", uploader: food.val() } : drink.exists() ? { type: "drink", uploader: drink.val() }
+    : f ? { type: "film", uploader: f.uploader, title: f.title } : null;
+  if (!target) return;
+  const sends = L.buildCommentSends(c, cid, { id: photo, ...target }, thread.val(), tokSnap.val());
   if (!sends.length || !(await takeQuota())) return;
   await deliver(sends, "comment");
 });
@@ -90,11 +92,13 @@ exports.notifyOnComment = onValueCreated({ ref: "/comments/{photo}/{cid}", insta
 exports.quizDaily = onSchedule({ schedule: "0 0 * * *", timeZone: TZ }, async () => {
   const quiz = await loadQuiz();
   const now = Date.now(), yesterday = quiz.trKeyFor(now - 3600e3);
-  const [trivia, tokSnap] = await Promise.all([root().child("trivia").get(), root().child("push_tokens").get()]);
+  const [trivia, keys, slots, bonusAns, bonusKeys, tokSnap] = await Promise.all(
+    ["trivia", "quiz_keys", "bonus_slots", "bonus_ans", "bonus_keys", "push_tokens"].map(p => root().child(p).get()));
   const tokens = tokSnap.val() || {};
   const targets = L.tokensOf(tokens, Object.keys(tokens));
   if (!targets.length || !(await takeQuota())) return;
-  const body = L.quizDailyText(trivia.val(), yesterday, quiz);
+  const ctx = { trivia: trivia.val(), keys: keys.val(), slots: slots.val(), bonusAns: bonusAns.val(), bonusKeys: bonusKeys.val() };
+  const body = L.quizDailyText(ctx, yesterday, quiz);
   await deliver([{ targets, message: L.webpushMessage(targets, body, { tag: "quiz-daily", link: L.SITE + "#quiz" }) }], "quiz daily");
 });
 

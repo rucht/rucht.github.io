@@ -5,7 +5,7 @@
 //   3. the push notifications (a Cloud Function watches activity/ and sends them).
 import { ref, onValue, query, limitToLast, serverTimestamp, update }
   from "https://www.gstatic.com/firebasejs/13.5.1/firebase-database.js";
-import { db, el, toast, state } from "./core.js?v=27";
+import { db, el, toast, state } from "./core.js?v=28";
 
 // type → panel key, mobile tab, label used in the in-page pop-up
 const TYPES = {
@@ -49,7 +49,7 @@ export async function commit(changes) {
   try { await update(ref(db), changes); }
   catch (e) {
     // extras (activity record, comments, AI answer) are optional: save the main content without them
-    const keys = Object.keys(changes).filter(k => /^(activity|comments|ai_food)\//.test(k));
+    const keys = Object.keys(changes).filter(k => /^(activity|comments|ai_food|ai_recipe)\//.test(k));
     if (!keys.length || !/permission/i.test(`${e?.code || ""} ${e?.message || ""}`)) throw e;
     const rest = { ...changes }; keys.forEach(k => delete rest[k]);
     await update(ref(db), rest);
