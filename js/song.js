@@ -2,13 +2,13 @@
 // song of the day (song_days/<day>). The first visitor of a day writes the pick, which song-core.js works
 // out the same way on every device; the database accepts only one per day. Song search: Apple's iTunes Search API.
 import { ref, onValue, push, set, remove, serverTimestamp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-database.js";
-import { db, $, el, badge, toast, confirm2, errMsg, safeUrl, state, trDayKey, fetchWithTimeout } from "./core.js?v=29";
-import { pickSong, songKey, parseSongLink, openLinks, addDays, dayStart } from "./song-core.js?v=29";
+import { db, $, el, badge, toast, confirm2, errMsg, safeUrl, state, trDayKey, fetchWithTimeout } from "./core.js?v=30";
+import { pickSong, songKey, openLinks, addDays, dayStart } from "./song-core.js?v=30";
 
 const MAX_WAITING = 40;                        // songs one person can have waiting in the pool
 const ua = navigator.userAgent;
 const platform = /Android/i.test(ua) ? "android" : /iPhone|iPad|iPod/.test(ua) || (/Mac/.test(ua) && navigator.maxTouchPoints > 1) ? "ios" : /Mac/.test(ua) ? "mac" : "other";
-let songs = null, days = null, failed = false, writing = false, chosen = null, seq = 0, timer = null;
+let songs = null, days = null, failed = false, writing = false, seq = 0, timer = null;
 
 const me = () => state.me?.name;
 const cover = (u, size) => String(u || "").replace(/\/\d+x\d+(bb)?\.(jpg|png|webp)$/, `/${size}x${size}bb.jpg`);
@@ -39,10 +39,8 @@ export function initSong() {
   let last = trDayKey();
   setInterval(() => { if (trDayKey() !== last) { last = trDayKey(); render(); } ensureToday(); }, 30000);
   document.querySelector('.tab[data-tab="song"]').addEventListener("click", markSeen);
-  $("sg-form").addEventListener("submit", e => { e.preventDefault(); chosen ? add() : search(); });
+  $("sg-form").addEventListener("submit", e => { e.preventDefault(); clearTimeout(timer); search(); });
   $("sg-q").addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(search, 400); });
-  $("sg-link").addEventListener("input", linkHint);
-  $("sg-back").addEventListener("click", () => choose(null));
   ["sg-add", "sg-open"].forEach(m => $(m + "-close").addEventListener("click", () => $(m).classList.remove("on")));
 }
 // Red dot on the phone tab until today's song has been looked at
@@ -67,7 +65,7 @@ function render() {
   } else box.appendChild(el("p", "qz-note", Object.keys(songs).length ? "Bugünün şarkısı seçiliyor…" : "Havuz boş. İlk şarkıyı ekle, hemen bugünün şarkısı olsun!"));
 
   const addBtn = el("button", "sg-addbtn", "＋ Havuza şarkı ekle"); addBtn.type = "button";
-  addBtn.addEventListener("click", () => { choose(null); $("sg-q").value = ""; $("sg-results").innerHTML = ""; $("sg-add").classList.add("on"); $("sg-q").focus(); });
+  addBtn.addEventListener("click", () => { $("sg-q").value = ""; $("sg-results").innerHTML = ""; $("sg-add").classList.add("on"); $("sg-q").focus(); });
   box.appendChild(addBtn);
 
   const done = played(), waiting = Object.entries(songs).filter(([id]) => !done.has(id)), mine = waiting.filter(([, x]) => x.by === me());
@@ -114,11 +112,11 @@ function openChooser(s) {
   $("sg-open-song").replaceChildren(row(s));
   box.innerHTML = "";
   APPS.forEach(([k, name]) => {
-    const r = el("div", "sg-app"), a = el("a", "sg-go " + k), w = el("a", "sg-web", "web");
-    a.append(el("b", null, name), el("small", null, L.exact[k] ? "şarkıyı aç" : "şarkıyı aramada aç"));
-    a.href = L.app[k]; w.href = L.web[k]; w.setAttribute("aria-label", `${name} web sitesinde aç`);
-    [a, w].forEach(x => { x.rel = "noopener noreferrer"; if (x.href.startsWith("https:")) x.target = "_blank"; });
-    r.appendChild(a); if (L.app[k] !== L.web[k]) r.appendChild(w);
+    const r = el("div", "sg-app"), a = el("a", "sg-go " + k, name);
+    const side = L.desktop[k] ? [L.desktop[k], "uygulama"] : L.app[k] !== L.web[k] ? [L.web[k], "web"] : null;
+    a.href = L.app[k]; r.appendChild(a);
+    if (side) { const w = el("a", "sg-web", side[1]); w.href = side[0]; w.setAttribute("aria-label", `${name}: ${side[1]} ile aç`); r.appendChild(w); }
+    r.querySelectorAll("a").forEach(x => { x.rel = "noopener noreferrer"; if (x.href.startsWith("https:")) x.target = "_blank"; });
     box.appendChild(r);
   });
   $("sg-open").classList.add("on");
@@ -144,35 +142,24 @@ async function search() {
     const seen = new Set(); list = list.filter(s => !seen.has(songKey(s)) && seen.add(songKey(s))).slice(0, 8);
     out.innerHTML = "";
     if (!list.length) out.appendChild(el("p", "qz-note", "Bulunamadı. Şarkı ve sanatçı adını birlikte dene."));
-    list.forEach(s => { const b = el("button", "sg-res"); b.type = "button"; b.appendChild(row(s)); b.addEventListener("click", () => choose(s)); out.appendChild(b); });
+    list.forEach(s => {
+      const b = el("button", "sg-res"), tag = el("span", "sg-tag", inPool(s) ? "✓ Havuzda" : "Ekle"); b.type = "button"; b.disabled = !!inPool(s);
+      b.appendChild(row(s, tag)); b.addEventListener("click", () => add(s, b, tag)); out.appendChild(b);
+    });
   } catch (e) { if (my === seq) out.replaceChildren(el("p", "qz-note", "Arama çalışmadı: " + errMsg(e))); }
 }
-function choose(s) {
-  if (s) {
-    const done = played(), same = Object.entries(songs || {}).find(([, x]) => songKey(x) === songKey(s));
-    if (same) { toast(done.has(same[0]) ? "Bu şarkı daha önce günün şarkısı oldu" : "Bu şarkı zaten havuzda", "wrn"); return; }
-    if (Object.entries(songs || {}).filter(([id, x]) => x.by === me() && !done.has(id)).length >= MAX_WAITING) { toast(`Sırada en fazla ${MAX_WAITING} şarkın olabilir`, "wrn"); return; }
-  }
-  chosen = s; $("sg-link").value = ""; linkHint();
-  $("sg-find").hidden = !!s; $("sg-pick").hidden = !s;
-  if (s) $("sg-picked").replaceChildren(row(s));
-}
-function linkHint() {
-  const v = $("sg-link").value.trim(), p = parseSongLink(v);
-  $("sg-link-hint").textContent = !v ? "Eklemezsen bu iki uygulamada şarkı aramada açılır." : p ? `✓ ${p.spotify ? "Spotify" : "YouTube Music"} linki tamam` : "Bu bir Spotify ya da YouTube Music şarkı linki değil";
-  $("sg-save").disabled = !!v && !p;
-}
-async function add() {
-  const s = chosen, v = $("sg-link").value.trim(), link = v ? parseSongLink(v) : {};
-  if (!s || !me() || !link) return;
-  const btn = $("sg-save"); btn.disabled = true;
+const inPool = s => Object.values(songs || {}).some(x => songKey(x) === songKey(s));
+// One tap adds the song; the window stays open so several can be added in a row.
+async function add(s, btn, tag) {
+  if (!me() || btn.disabled) return;
+  if (inPool(s)) { btn.disabled = true; tag.textContent = "✓ Havuzda"; return; }
+  const done = played();
+  if (Object.entries(songs || {}).filter(([id, x]) => x.by === me() && !done.has(id)).length >= MAX_WAITING) { toast(`Sırada en fazla ${MAX_WAITING} şarkın olabilir`, "wrn"); return; }
+  btn.disabled = true; tag.textContent = "…";
   try {
-    const rec = { title: s.title, artist: s.artist, by: me(), t: serverTimestamp(), ...link };
+    const rec = { title: s.title, artist: s.artist, by: me(), t: serverTimestamp() };
     ["art", "appleSong", "appleAlbum", "cc"].forEach(k => { if (s[k]) rec[k] = s[k]; });
-    const first = !days?.[trDayKey()];
     await set(push(ref(db, "songs")), rec);
-    toast(first ? `“${s.title}” eklendi 🎵` : `“${s.title}” havuza eklendi 🎵`, "ok");
-    choose(null); $("sg-q").value = ""; $("sg-results").innerHTML = ""; $("sg-add").classList.remove("on");
-  } catch (e) { toast("Eklenemedi: " + errMsg(e), "err"); }
-  finally { btn.disabled = false; }
+    tag.textContent = "✓ Eklendi";
+  } catch (e) { toast("Eklenemedi: " + errMsg(e), "err"); btn.disabled = false; tag.textContent = "Ekle"; }
 }

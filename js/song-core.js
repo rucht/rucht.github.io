@@ -1,5 +1,5 @@
 // Song of the day: which song is next, and links that open it in the listener's own app. No browser UI here.
-import { addDays, dayStart } from "./quiz-core.js?v=29";
+import { addDays, dayStart } from "./quiz-core.js?v=30";
 
 const norm = s => String(s || "").toLocaleLowerCase("tr").replace(/\((feat|with|ft)\.?[^)]*\)|\[[^\]]*\]/g, "").replace(/[^\p{L}\p{N}]+/gu, "");
 export const songKey = s => norm(s.title) + "|" + norm(s.artist);
@@ -26,17 +26,8 @@ export function pickSong(songs, days, today) {
 }
 
 /* ── links ───────────────────────────────────────────────────────── */
-// A pasted Spotify / YouTube link → { spotify } or { ytm } with just the track id, or null.
-export function parseSongLink(u) {
-  let x; try { x = new URL(String(u).trim()); } catch { return null; }
-  const h = x.hostname.replace(/^(www|m)\./, "");
-  const sp = h === "open.spotify.com" && /\/track\/([A-Za-z0-9]{22})/.exec(x.pathname);
-  if (sp) return { spotify: sp[1] };
-  const v = h === "youtu.be" ? x.pathname.slice(1) : (h === "music.youtube.com" || h === "youtube.com") ? x.searchParams.get("v") : null;
-  return v && /^[\w-]{11}$/.test(v) ? { ytm: v } : null;
-}
-
-// For each service: `app` opens the installed app, `web` the website. exact = the song itself, not a search for it.
+// For each service: `app` opens the installed app, `web` the website. Apple Music gets the exact song, the other
+// two a search for "artist title" (their exact links aren't available for free).
 export function openLinks(s, platform) {
   const q = encodeURIComponent(`${s.artist} ${s.title}`);
   const web = {
@@ -46,13 +37,14 @@ export function openLinks(s, platform) {
   };
   // Android: names the app; Chrome opens the website by itself when the app isn't installed
   const intent = (url, pkg, fallback = url) => `intent://${url.slice(8)}#Intent;scheme=https;package=${pkg};S.browser_fallback_url=${encodeURIComponent(fallback)};end`;
-  const spotifyApp = s.spotify ? `spotify:track:${s.spotify}` : `spotify:search:${q}`;
   const appleUrl = web.apple.replace("https://geo.music.apple.com/album/", `https://music.apple.com/${s.cc || "tr"}/album/`);   // the app knows this address
   const appleApp = appleUrl.replace("https://", "music://");
+  // iPhone: Spotify's and YouTube Music's normal addresses open the app when it's installed, else the website.
+  // Computers: Spotify opens on the web, with the desktop app as the extra link; YouTube Music has no desktop app.
   const app = platform === "android"
     ? { spotify: intent(web.spotify, "com.spotify.music"), apple: intent(appleUrl, "com.apple.android.music", web.apple), ytm: intent(web.ytm, "com.google.android.apps.youtube.music") }
-    : platform === "ios" || platform === "mac" ? { spotify: spotifyApp, apple: appleApp, ytm: web.ytm }
-      : { spotify: spotifyApp, apple: web.apple, ytm: web.ytm };     // there's no YouTube Music app for computers
-  return { app, web, exact: { spotify: !!s.spotify, apple: !!s.appleSong, ytm: !!s.ytm } };
+    : { spotify: web.spotify, apple: platform === "other" ? web.apple : appleApp, ytm: web.ytm };
+  const desktop = platform === "mac" || platform === "other" ? { spotify: s.spotify ? `spotify:track:${s.spotify}` : `spotify:search:${q}` } : {};
+  return { app, web, desktop };
 }
 export { addDays, dayStart };

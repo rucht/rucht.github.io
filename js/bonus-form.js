@@ -2,9 +2,9 @@
 // line; once it has been played, the button comes back. The question takes the first free day from tomorrow
 // on. The database rules keep the question and its answer hidden from everybody else until then.
 import { ref, get, update } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-database.js";
-import { db, $, el, toast, confirm2, errMsg, state, trDayKey } from "./core.js?v=29";
-import { checkQuestion, nextFreeDay, dayStart } from "./quiz-core.js?v=29";
-import { reviewQuestion } from "./ai.js?v=29";
+import { db, $, el, toast, confirm2, errMsg, state, trDayKey } from "./core.js?v=30";
+import { checkQuestion, nextFreeDay, dayStart } from "./quiz-core.js?v=30";
+import { reviewQuestion } from "./ai.js?v=30";
 
 const DRAFT = "bq:draft", LETTERS = ["A", "B", "C", "D"];
 let getSlots = () => ({}), correct = null, busy = false, reviewedFor = "";

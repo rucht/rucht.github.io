@@ -711,15 +711,13 @@ body.dark .qz-askbtn{color:#c084fc}
 .sg-input:focus{border-color:var(--accent)}
 #sg-results{margin-top:8px}
 .sg-res{display:block;width:100%;background:none;border:none;border-radius:10px;padding:2px 8px;font:inherit;color:var(--text);cursor:pointer}
-.sg-res:hover{background:rgba(245,158,11,.12)}
-#sg-picked{margin:4px 0 12px}
-#sg-back{align-self:center;margin-top:8px}
-#sg-find[hidden],#sg-pick[hidden]{display:none}
-#sg-pick{display:flex;flex-direction:column}
+.sg-res:hover:not(:disabled){background:rgba(245,158,11,.12)}
+.sg-res:disabled{cursor:default}
+.sg-tag{flex-shrink:0;font-size:.74rem;font-weight:700;padding:5px 12px;border-radius:20px;background:var(--btn-bg);color:var(--btn-txt)}
+.sg-res:disabled .sg-tag{background:none;color:#16a34a;padding:5px 0}
 #sg-open-song{margin:6px 0 12px}
 .sg-app{display:flex;align-items:center;gap:10px;margin-bottom:9px}
-.sg-go{flex:1;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:13px 16px;border-radius:14px;color:#fff;text-decoration:none;font-size:.92rem}
-.sg-go small{font-size:.7rem;opacity:.9}
+.sg-go{flex:1;display:flex;align-items:center;justify-content:center;padding:13px 16px;border-radius:14px;color:#fff;text-decoration:none;font-size:.92rem;font-weight:700}
 .sg-go:hover{filter:brightness(1.08)}
 .sg-go.spotify{background:#15803d}.sg-go.apple{background:#be185d}.sg-go.ytm{background:#b91c1c}
 .sg-web{font-size:.76rem;color:var(--text-muted);padding:8px 4px}

@@ -6,7 +6,7 @@ import { getAI, getGenerativeModel, GoogleAIBackend, Schema }
 import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
 import { initializeAppCheck, ReCaptchaEnterpriseProvider }
   from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app-check.js";
-import { AI_FIREBASE_CONFIG, AI_APP_CHECK_SITE_KEY } from "./config.js?v=29";
+import { AI_FIREBASE_CONFIG, AI_APP_CHECK_SITE_KEY } from "./config.js?v=30";
 
 // The AI runs in a separate, billing-free Firebase project ("fortunately-ai") on Google's free
 // Gemini tier, so it can never cost money. Free-tier limits only pause requests for a while.
