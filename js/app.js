@@ -3,18 +3,18 @@ import { ref, onValue, get, push, update, remove, runTransaction, query, limitTo
 import { GoogleAuthProvider, signInWithPopup, onAuthStateChanged, signOut }
   from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
 import { db, auth, $, el, PLACEHOLDER, safeUrl, safeImg, userInfo, badge, toast, confirm2, resizeToDataUrl,
-  fetchWithTimeout, errMsg, state, canDelete, dayKey, USERS } from "./core.js?v=30";
-import { initCities } from "./cities.js?v=30";
-import { initPresence, renderPresence } from "./presence.js?v=30";
-import { initQuiz } from "./quiz.js?v=30";
-import { initSong } from "./song.js?v=30";
-import { initHolidays, loadTodayHolidays } from "./holidays.js?v=30";
-import { initPanels, onPanelOpen, openPanel } from "./panels.js?v=30";
-import { initActivity, addActivity, dropActivity, commit, isNew } from "./activity.js?v=30";
-import { initPush } from "./push.js?v=30";
-import { initDiag } from "./diag.js?v=30";
-import { initPhotoExtras, showPhotoSide, hidePhotoSide, commentCount, openFilmComments } from "./photo-extras.js?v=30";
-import { pickFilms, aiErrorText } from "./ai.js?v=30";
+  fetchWithTimeout, errMsg, state, canDelete, dayKey, USERS } from "./core.js?v=31";
+import { initCities } from "./cities.js?v=31";
+import { initPresence, renderPresence } from "./presence.js?v=31";
+import { initQuiz } from "./quiz.js?v=31";
+import { initSong } from "./song.js?v=31";
+import { initHolidays, loadTodayHolidays } from "./holidays.js?v=31";
+import { initPanels, onPanelOpen, openPanel } from "./panels.js?v=31";
+import { initActivity, addActivity, dropActivity, commit, isNew } from "./activity.js?v=31";
+import { initPush } from "./push.js?v=31";
+import { initDiag } from "./diag.js?v=31";
+import { initPhotoExtras, showPhotoSide, hidePhotoSide, commentCount, openFilmComments } from "./photo-extras.js?v=31";
+import { pickFilms, aiErrorText } from "./ai.js?v=31";
 
 /* ── THEME ───────────────────────────────────────────────────────── */
 const themeBtn = $("theme-btn");

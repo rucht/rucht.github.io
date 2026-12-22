@@ -1,5 +1,5 @@
 // Song of the day: which song is next, and links that open it in the listener's own app. No browser UI here.
-import { addDays, dayStart } from "./quiz-core.js?v=30";
+import { addDays, dayStart } from "./quiz-core.js?v=31";
 
 const norm = s => String(s || "").toLocaleLowerCase("tr").replace(/\((feat|with|ft)\.?[^)]*\)|\[[^\]]*\]/g, "").replace(/[^\p{L}\p{N}]+/gu, "");
 export const songKey = s => norm(s.title) + "|" + norm(s.artist);
@@ -38,7 +38,7 @@ export function openLinks(s, platform) {
   // Android: names the app; Chrome opens the website by itself when the app isn't installed
   const intent = (url, pkg, fallback = url) => `intent://${url.slice(8)}#Intent;scheme=https;package=${pkg};S.browser_fallback_url=${encodeURIComponent(fallback)};end`;
   const appleUrl = web.apple.replace("https://geo.music.apple.com/album/", `https://music.apple.com/${s.cc || "tr"}/album/`);   // the app knows this address
-  const appleApp = appleUrl.replace("https://", "music://");
+  const appleApp = s.appleSong ? appleUrl.replace("https://", "music://") : web.apple;
   // iPhone: Spotify's and YouTube Music's normal addresses open the app when it's installed, else the website.
   // Computers: Spotify opens on the web, with the desktop app as the extra link; YouTube Music has no desktop app.
   const app = platform === "android"

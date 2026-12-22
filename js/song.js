@@ -1,9 +1,9 @@
 // "Günün Şarkısı": everyone adds songs to a pool (songs/<id>); each day (Turkey time) one of them is the
 // song of the day (song_days/<day>). The first visitor of a day writes the pick, which song-core.js works
-// out the same way on every device; the database accepts only one per day. Song search: Apple's iTunes Search API.
+// out the same way on every device; the database accepts only one per day.
 import { ref, onValue, push, set, remove, serverTimestamp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-database.js";
-import { db, $, el, badge, toast, confirm2, errMsg, safeUrl, state, trDayKey, fetchWithTimeout } from "./core.js?v=30";
-import { pickSong, songKey, openLinks, addDays, dayStart } from "./song-core.js?v=30";
+import { db, $, el, badge, toast, confirm2, errMsg, safeUrl, state, trDayKey, fetchWithTimeout } from "./core.js?v=31";
+import { pickSong, songKey, openLinks, addDays, dayStart } from "./song-core.js?v=31";
 
 const MAX_WAITING = 40;                        // songs one person can have waiting in the pool
 const ua = navigator.userAgent;
@@ -11,7 +11,7 @@ const platform = /Android/i.test(ua) ? "android" : /iPhone|iPad|iPod/.test(ua) |
 let songs = null, days = null, failed = false, writing = false, seq = 0, timer = null;
 
 const me = () => state.me?.name;
-const cover = (u, size) => String(u || "").replace(/\/\d+x\d+(bb)?\.(jpg|png|webp)$/, `/${size}x${size}bb.jpg`);
+const cover = (u, size) => String(u || "").replace(/(dzcdn\.net\/.*)\/\d+x\d+-/, size > 200 ? "$1/500x500-" : "$1/250x250-").replace(/\/\d+x\d+(bb)?\.(jpg|png|webp)$/, `/${size}x${size}bb.jpg`);
 function art(s, cls, size) {
   const box = el("div", cls), src = safeUrl(cover(s.art, size));
   if (src) { const i = el("img"); i.alt = ""; i.src = src; i.onerror = () => i.remove(); box.appendChild(i); }
@@ -23,9 +23,10 @@ const played = () => new Set(Object.values(days || {}).map(d => d.id));
 async function ensureToday() {
   const today = trDayKey();
   if (!me() || !songs || !days || days[today] || writing) return;
-  const id = pickSong(songs, days, today), s = songs[id];
-  if (!s) return;
+  const id = pickSong(songs, days, today);
+  if (!songs[id]) return;
   writing = true;
+  const s = await withApple(songs[id]);
   const rec = { id, by: s.by, title: s.title, artist: s.artist, start: dayStart(today), t: serverTimestamp() };
   ["art", "appleSong", "appleAlbum", "cc", "spotify", "ytm"].forEach(k => { if (s[k]) rec[k] = s[k]; });
   try { await set(ref(db, `song_days/${today}`), rec); } catch {}     // someone else was first: their pick arrives by itself
@@ -107,7 +108,15 @@ function row(s, end) {
 
 /* ── "open it in…" ───────────────────────────────────────────────── */
 const APPS = [["spotify", "Spotify"], ["apple", "Apple Music"], ["ytm", "YouTube Music"]];
-function openChooser(s) {
+async function openChooser(s) {
+  showChooser(s);
+  if (s.appleSong) return;
+  const x = await withApple(s);                 // swap Apple's search link for the exact song once it's found
+  if (x.appleSong && shown === s) showChooser(x);
+}
+let shown = null;
+function showChooser(s) {
+  shown = s;
   const L = openLinks(s, platform), box = $("sg-apps");
   $("sg-open-song").replaceChildren(row(s));
   box.innerHTML = "";
@@ -123,21 +132,57 @@ function openChooser(s) {
 }
 
 /* ── adding a song ───────────────────────────────────────────────── */
-async function itunes(q, cc) {
-  const r = await fetchWithTimeout(`https://itunes.apple.com/search?media=music&entity=song&limit=12&country=${cc}&term=${encodeURIComponent(q)}`, 9000);
-  if (!r.ok) throw new Error("Arama şu an yoğun, birazdan tekrar dene");
-  return ((await r.json()).results || []).filter(x => x.trackName && x.artistName).map(x => ({
-    title: x.trackName.slice(0, 150), artist: x.artistName.slice(0, 150), album: x.collectionName || "", art: x.artworkUrl100 || "",
-    appleSong: String(x.trackId || ""), appleAlbum: String(x.collectionId || ""), cc: cc.toLowerCase(),
-  }));
+// Song search with two sources, because Apple's doesn't answer every iPhone:
+//   1. Apple's iTunes Search API (two addresses); gives the exact Apple Music song
+//   2. Deezer's catalogue. It only answers as a script, so that runs in a sandboxed frame that can't touch this page.
+const APPLE = ["https://itunes.apple.com/search?", "https://itunes.apple.com/WebObjects/MZStoreServices.woa/ws/wsSearch?"];
+let appleUrl = 0;                              // the address that works on this device; APPLE.length = none
+async function apple(q, cc) {
+  for (; appleUrl < APPLE.length; appleUrl++) {
+    try {
+      const r = await fetchWithTimeout(`${APPLE[appleUrl]}media=music&entity=song&limit=12&country=${cc}&term=${encodeURIComponent(q)}`, 6000);
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      return ((await r.json()).results || []).filter(x => x.trackName && x.artistName).map(x => ({
+        title: String(x.trackName).slice(0, 150), artist: String(x.artistName).slice(0, 150), art: x.artworkUrl100 || "",
+        appleSong: String(x.trackId || ""), appleAlbum: String(x.collectionId || ""), cc: cc.toLowerCase(),
+      }));
+    } catch (e) { console.warn("Apple search failed", appleUrl, e); }
+  }
+  setTimeout(() => { appleUrl = 0; }, 600000);  // maybe it was only busy: try again in 10 minutes
+  throw new Error("Apple search unavailable");
+}
+function deezer(q) {
+  return new Promise((resolve, reject) => {
+    const f = document.createElement("iframe"), url = `https://api.deezer.com/search?limit=12&output=jsonp&callback=cb&q=${encodeURIComponent(q)}`;
+    const done = (err, v) => { removeEventListener("message", on); clearTimeout(t); f.remove(); err ? reject(err) : resolve(v); };
+    const on = e => { if (e.source === f.contentWindow) Array.isArray(e.data) ? done(null, e.data) : done(new Error("Bağlantı kurulamadı")); };
+    const t = setTimeout(() => done(new Error("Zaman aşımı")), 9000);
+    addEventListener("message", on);
+    f.setAttribute("sandbox", "allow-scripts"); f.hidden = true;
+    f.srcdoc = `<script>function cb(d){parent.postMessage((d.data||[]).map(function(x){return{title:x.title,artist:x.artist&&x.artist.name,art:x.album&&x.album.cover_medium}}),"*")}</` +
+      `script><script src="${url.replace(/&/g, "&amp;")}" onerror="parent.postMessage(0,'*')"></` + "script>";
+    document.body.appendChild(f);
+  }).then(l => l.filter(x => x?.title && x.artist).map(x => ({ title: String(x.title).slice(0, 150), artist: String(x.artist).slice(0, 150), art: String(x.art || "") })));
+}
+async function findSongs(q) {
+  let list = [];
+  try { list = await apple(q, "TR"); if (list.length < 4) list = list.concat(await apple(q, "US")); } catch {}
+  return list.length ? list : deezer(q);
+}
+// The exact Apple Music song for one that was found on Deezer (left out when Apple doesn't answer here)
+async function withApple(s) {
+  if (s.appleSong) return s;
+  try {
+    const hit = (await apple(`${s.artist} ${s.title}`, "TR")).find(x => songKey(x) === songKey(s));
+    return hit ? { ...s, appleSong: hit.appleSong, appleAlbum: hit.appleAlbum, cc: hit.cc } : s;
+  } catch { return s; }
 }
 async function search() {
   const q = $("sg-q").value.trim(), out = $("sg-results"), my = ++seq;
   if (q.length < 2) { out.innerHTML = ""; return; }
   out.replaceChildren(el("p", "qz-note", "Aranıyor…"));
   try {
-    let list = await itunes(q, "TR");
-    if (list.length < 4) list = list.concat(await itunes(q, "US").catch(() => []));
+    let list = await findSongs(q);
     if (my !== seq) return;
     const seen = new Set(); list = list.filter(s => !seen.has(songKey(s)) && seen.add(songKey(s))).slice(0, 8);
     out.innerHTML = "";
@@ -146,7 +191,7 @@ async function search() {
       const b = el("button", "sg-res"), tag = el("span", "sg-tag", inPool(s) ? "✓ Havuzda" : "Ekle"); b.type = "button"; b.disabled = !!inPool(s);
       b.appendChild(row(s, tag)); b.addEventListener("click", () => add(s, b, tag)); out.appendChild(b);
     });
-  } catch (e) { if (my === seq) out.replaceChildren(el("p", "qz-note", "Arama çalışmadı: " + errMsg(e))); }
+  } catch (e) { if (my === seq) out.replaceChildren(el("p", "qz-note", "Arama şu an çalışmıyor. İnternetini kontrol edip tekrar dene.")); }
 }
 const inPool = s => Object.values(songs || {}).some(x => songKey(x) === songKey(s));
 // One tap adds the song; the window stays open so several can be added in a row.
