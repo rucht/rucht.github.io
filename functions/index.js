@@ -1,6 +1,7 @@
 // Fortunately – push notifications.
 //  • notifyOnActivity: a friend added a photo, film or calendar event → everyone else
 //  • notifyOnComment: a comment on a photo or film → its owner + earlier commenters
+//  • announce: a text pushed to /broadcast from the Firebase CLI (site users can't write there) → everyone
 //  • quizDaily (00:00 Turkey time): new questions, yesterday's results, the leader, today's bonus question → everyone
 //  • quizReminder (19:00 Turkey time): today's questions not answered yet → only those people
 // Safety limits: at most DAILY_CAP notifications per day, photo bursts merged into one,
@@ -87,6 +88,16 @@ exports.notifyOnComment = onValueCreated({ ref: "/comments/{photo}/{cid}", insta
   const sends = L.buildCommentSends(c, cid, { id: photo, ...target }, thread.val(), tokSnap.val());
   if (!sends.length || !(await takeQuota())) return;
   await deliver(sends, "comment");
+});
+
+exports.announce = onValueCreated({ ref: "/broadcast/{id}", instance: DB_INSTANCE }, async event => {
+  const v = event.data.val(), text = String((v && v.text) || "").trim().slice(0, 400);
+  await event.data.ref.remove();                                          // sent once, nothing stays behind
+  if (!text) return;
+  const tokens = (await root().child("push_tokens").get()).val() || {};
+  const targets = L.tokensOf(tokens, Object.keys(tokens));
+  if (!targets.length || !(await takeQuota())) return;
+  await deliver([{ targets, message: L.webpushMessage(targets, text, { tag: `announce-${event.params.id}` }) }], "announce");
 });
 
 exports.quizDaily = onSchedule({ schedule: "0 0 * * *", timeZone: TZ }, async () => {
