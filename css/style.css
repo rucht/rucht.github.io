@@ -251,7 +251,7 @@ body.dark .star-picker button{color:rgba(255,255,255,.15)}
   body[data-tab="home"] [data-view="home"],
   body[data-tab="cal"] [data-view="cal"],
   body[data-tab="films"] [data-view="films"],
-  body[data-tab="wheel"] [data-view="wheel"]{display:block}
+  body[data-tab="song"] [data-view="song"]{display:block}
   .film-list-inner{max-height:none}
 }
 @media(max-width:600px){
@@ -684,3 +684,44 @@ body.dark .qz-askbtn{color:#c084fc}
 .rc-ing,.rc-steps{padding-left:18px;font-size:.8rem;line-height:1.5;color:#e8dfd5}
 .rc-steps li{margin-bottom:5px}
 @media(max-width:600px){#bq-q,.bq-row input,#fc-in{font-size:16px}.qz-played{display:none}.modal-box{padding:20px}}
+
+/* ── SONG OF THE DAY ────────────────────────────────────────────── */
+.sg-card{display:flex;flex-direction:column;align-items:center;width:100%;background:none;border:none;padding:0;font:inherit;color:var(--text);cursor:pointer;text-align:center}
+.sg-art{position:relative;width:100%;max-width:280px;aspect-ratio:1;border-radius:14px;overflow:hidden;background:linear-gradient(135deg,#a855f7,#f59e0b);box-shadow:0 8px 24px rgba(0,0,0,.22)}
+.sg-art img,.sg-thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.sg-play{position:absolute;right:10px;bottom:10px;width:44px;height:44px;border-radius:50%;background:var(--btn-bg);color:var(--btn-txt);display:grid;place-items:center;font-size:1rem;padding-left:3px;box-shadow:0 4px 12px rgba(0,0,0,.35);transition:transform .15s}
+.sg-card:hover .sg-play{transform:scale(1.08)}
+.sg-title{font-weight:700;font-size:1rem;line-height:1.3;margin-top:12px}
+.sg-artist{font-size:.84rem;color:var(--text-muted);margin-top:2px}
+.sg-by{display:flex;align-items:center;justify-content:center;gap:6px;font-size:.78rem;color:var(--text-muted);margin-top:8px}
+.sg-addbtn{width:100%;margin-top:14px;padding:9px;border-radius:12px;border:1.5px dashed var(--card-border);background:none;color:var(--text);font:600 .82rem "Poppins",sans-serif;cursor:pointer}
+.sg-addbtn:hover{border-color:var(--accent);color:var(--accent)}
+.sg-pool{display:flex;align-items:center;flex-wrap:wrap;gap:4px 5px;font-size:.74rem;color:var(--text-muted);margin-top:10px}
+.sg-pool .fbadge{margin-left:4px}
+.sg-more{margin-top:8px;font-size:.78rem}
+.sg-more summary{cursor:pointer;color:var(--text-muted);padding:4px 0}
+.sg-row{display:flex;align-items:center;gap:10px;padding:6px 0;text-align:left}
+.sg-row.link{cursor:pointer}
+.sg-row.link:hover .sg-rt{color:var(--accent)}
+.sg-thumb{width:44px;height:44px;border-radius:8px;overflow:hidden;flex-shrink:0;background:linear-gradient(135deg,#a855f7,#f59e0b)}
+.sg-info{flex:1;min-width:0}
+.sg-rt{font-weight:600;font-size:.84rem;line-height:1.3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sg-ra{font-size:.74rem;color:var(--text-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sg-input{width:100%;padding:11px 13px;border-radius:12px;border:1px solid var(--input-border);background:var(--input-bg);color:var(--input-text);font:inherit;font-size:.9rem;outline:none}
+.sg-input:focus{border-color:var(--accent)}
+#sg-results{margin-top:8px}
+.sg-res{display:block;width:100%;background:none;border:none;border-radius:10px;padding:2px 8px;font:inherit;color:var(--text);cursor:pointer}
+.sg-res:hover{background:rgba(245,158,11,.12)}
+#sg-picked{margin:4px 0 12px}
+#sg-back{align-self:center;margin-top:8px}
+#sg-find[hidden],#sg-pick[hidden]{display:none}
+#sg-pick{display:flex;flex-direction:column}
+#sg-open-song{margin:6px 0 12px}
+.sg-app{display:flex;align-items:center;gap:10px;margin-bottom:9px}
+.sg-go{flex:1;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:13px 16px;border-radius:14px;color:#fff;text-decoration:none;font-size:.92rem}
+.sg-go small{font-size:.7rem;opacity:.9}
+.sg-go:hover{filter:brightness(1.08)}
+.sg-go.spotify{background:#15803d}.sg-go.apple{background:#be185d}.sg-go.ytm{background:#b91c1c}
+.sg-web{font-size:.76rem;color:var(--text-muted);padding:8px 4px}
+.tab.song-new::after{content:"";position:absolute;top:9px;left:calc(50% + 9px);width:9px;height:9px;border-radius:50%;background:#ef4444;box-shadow:0 0 0 2px var(--topbar-bg)}
+@media(max-width:600px){.sg-input{font-size:16px}}

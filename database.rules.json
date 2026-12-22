@@ -256,6 +256,74 @@
           ".validate": "$other === 'by' || $other === 't'"
         }
       }
+    },
+    "songs": {
+      ".read": "auth != null && root.child('members').child(auth.uid).child('name').exists()",
+      "$id": {
+        ".write": "auth != null && root.child('members').child(auth.uid).child('name').exists() && ((!data.exists() && newData.child('by').val() === root.child('members').child(auth.uid).child('name').val()) || (data.exists() && !newData.exists() && data.child('by').val() === root.child('members').child(auth.uid).child('name').val()))",
+        ".validate": "newData.hasChildren(['title', 'artist', 'by', 't']) && newData.child('t').val() === now",
+        "title": {
+          ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 150"
+        },
+        "artist": {
+          ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 150"
+        },
+        "art": {
+          ".validate": "newData.isString() && newData.val().length <= 400 && newData.val().beginsWith('https://')"
+        },
+        "appleSong": {
+          ".validate": "newData.isString() && newData.val().matches(/^[0-9]+$/)"
+        },
+        "appleAlbum": {
+          ".validate": "newData.isString() && newData.val().matches(/^[0-9]+$/)"
+        },
+        "cc": {
+          ".validate": "newData.isString() && newData.val().matches(/^[a-z][a-z]$/)"
+        },
+        "spotify": {
+          ".validate": "newData.isString() && newData.val().length === 22"
+        },
+        "ytm": {
+          ".validate": "newData.isString() && newData.val().length === 11"
+        },
+        "$other": {
+          ".validate": "$other === 'by' || $other === 't'"
+        }
+      }
+    },
+    "song_days": {
+      ".read": "auth != null && root.child('members').child(auth.uid).child('name').exists()",
+      "$day": {
+        ".write": "auth != null && root.child('members').child(auth.uid).child('name').exists() && !data.exists() && newData.exists() && $day.matches(/^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]$/)",
+        ".validate": "newData.hasChildren(['id', 'by', 'title', 'artist', 'start', 't']) && newData.child('id').isString() && root.child('songs').child(newData.child('id').val()).child('by').val() === newData.child('by').val() && root.child('songs').child(newData.child('id').val()).child('title').val() === newData.child('title').val() && newData.child('start').isNumber() && newData.child('start').val() <= now && newData.child('start').val() + 86400000 > now && (newData.child('start').val() + 10800000) % 86400000 === 0 && newData.child('t').val() === now",
+        "title": {
+          ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 150"
+        },
+        "artist": {
+          ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 150"
+        },
+        "art": {
+          ".validate": "newData.isString() && newData.val().length <= 400 && newData.val().beginsWith('https://')"
+        },
+        "appleSong": {
+          ".validate": "newData.isString() && newData.val().matches(/^[0-9]+$/)"
+        },
+        "appleAlbum": {
+          ".validate": "newData.isString() && newData.val().matches(/^[0-9]+$/)"
+        },
+        "cc": {
+          ".validate": "newData.isString() && newData.val().matches(/^[a-z][a-z]$/)"
+        },
+        "spotify": {
+          ".validate": "newData.isString() && newData.val().length === 22"
+        },
+        "ytm": {
+          ".validate": "newData.isString() && newData.val().length === 11"
+        },
+        "$other": {
+          ".validate": "$other === 'id' || $other === 'by' || $other === 'start' || $other === 't'"
+        }
+      }
     }
   }
 }

@@ -1,7 +1,7 @@
 // "Kim ne zaman buradaydı": each member's last visit, with a green dot while they have the page open.
 import { ref, onValue, update, onDisconnect, serverTimestamp }
   from "https://www.gstatic.com/firebasejs/13.5.1/firebase-database.js";
-import { db, $, el, badge, state, timeAgo, USERS } from "./core.js?v=28";
+import { db, $, el, badge, state, timeAgo, USERS } from "./core.js?v=29";
 
 let presence = {}, claimed = {}, started = false;
 const ONLINE_WINDOW = 5 * 60 * 1000;   // counts as "here now" only if the page checked in recently

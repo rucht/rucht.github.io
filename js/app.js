@@ -3,17 +3,18 @@ import { ref, onValue, get, push, update, remove, runTransaction, query, limitTo
 import { GoogleAuthProvider, signInWithPopup, onAuthStateChanged, signOut }
   from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
 import { db, auth, $, el, PLACEHOLDER, safeUrl, safeImg, userInfo, badge, toast, confirm2, resizeToDataUrl,
-  fetchWithTimeout, errMsg, state, canDelete, dayKey, USERS } from "./core.js?v=28";
-import { initCities } from "./cities.js?v=28";
-import { initPresence, renderPresence } from "./presence.js?v=28";
-import { initQuiz } from "./quiz.js?v=28";
-import { initHolidays, loadTodayHolidays } from "./holidays.js?v=28";
-import { initPanels, onPanelOpen, openPanel } from "./panels.js?v=28";
-import { initActivity, addActivity, dropActivity, commit, isNew } from "./activity.js?v=28";
-import { initPush } from "./push.js?v=28";
-import { initDiag } from "./diag.js?v=28";
-import { initPhotoExtras, showPhotoSide, hidePhotoSide, commentCount, openFilmComments } from "./photo-extras.js?v=28";
-import { pickFilms, aiErrorText } from "./ai.js?v=28";
+  fetchWithTimeout, errMsg, state, canDelete, dayKey, USERS } from "./core.js?v=29";
+import { initCities } from "./cities.js?v=29";
+import { initPresence, renderPresence } from "./presence.js?v=29";
+import { initQuiz } from "./quiz.js?v=29";
+import { initSong } from "./song.js?v=29";
+import { initHolidays, loadTodayHolidays } from "./holidays.js?v=29";
+import { initPanels, onPanelOpen, openPanel } from "./panels.js?v=29";
+import { initActivity, addActivity, dropActivity, commit, isNew } from "./activity.js?v=29";
+import { initPush } from "./push.js?v=29";
+import { initDiag } from "./diag.js?v=29";
+import { initPhotoExtras, showPhotoSide, hidePhotoSide, commentCount, openFilmComments } from "./photo-extras.js?v=29";
+import { pickFilms, aiErrorText } from "./ai.js?v=29";
 
 /* ── THEME ───────────────────────────────────────────────────────── */
 const themeBtn = $("theme-btn");
@@ -745,7 +746,7 @@ async function updateCurrency() {
 
 /* ── START ───────────────────────────────────────────────────────── */
 // A notification links to e.g. rucht.github.io/#films: open that section (and its mobile tab).
-const HASH_TAB = { films: "films", calendar: "cal", wheel: "wheel", food: "home", drink: "home" };
+const HASH_TAB = { films: "films", calendar: "cal", wheel: "films", song: "song", food: "home", drink: "home" };
 function openFromHash() {
   const [key, photoId] = location.hash.slice(1).split("/");
   if (!key || !document.querySelector(`details.panel[data-panel="${key}"]`)) return;
@@ -776,6 +777,7 @@ function startData() {
   cities.subscribePhotos();
   initPresence();
   initQuiz();
+  initSong();
   onPanelOpen("food", () => foodGallery.subscribe());
   onPanelOpen("drink", () => drinkGallery.subscribe());
   onValue(ref(db, "films"), snap => {

@@ -5,7 +5,7 @@ import { getMessaging, getToken, deleteToken, isSupported }
   from "https://www.gstatic.com/firebasejs/13.5.1/firebase-messaging.js";
 import { ref, set, remove, push, serverTimestamp }
   from "https://www.gstatic.com/firebasejs/13.5.1/firebase-database.js";
-import { app, db, $, toast, errMsg, state } from "./core.js?v=28";
+import { app, db, $, toast, errMsg, state } from "./core.js?v=29";
 
 const LS_KEY = "push:key", LS_TOKEN = "push:token", LS_NUDGE = "push:nudge-dismissed";
 const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);

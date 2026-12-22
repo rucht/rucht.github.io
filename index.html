@@ -19,7 +19,7 @@
 <link rel="manifest" href="manifest.webmanifest"/>
 <link rel="preconnect" href="https://fonts.googleapis.com"/>
 <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet"/>
-<link rel="stylesheet" href="css/style.css?v=28"/>
+<link rel="stylesheet" href="css/style.css?v=29"/>
 </head>
 <body data-tab="home">
 
@@ -162,6 +162,35 @@
   </form>
 </div>
 
+<div class="modal-wrap" id="sg-open">
+  <div class="modal-box">
+    <button class="modal-close" id="sg-open-close" aria-label="Kapat">×</button>
+    <h3>Nerede açalım?</h3>
+    <div id="sg-open-song"></div>
+    <div id="sg-apps"></div>
+  </div>
+</div>
+
+<div class="modal-wrap" id="sg-add">
+  <form class="modal-box" id="sg-form" autocomplete="off">
+    <button type="button" class="modal-close" id="sg-add-close" aria-label="Kapat">×</button>
+    <h3>🎵 Havuza şarkı ekle</h3>
+    <div id="sg-find">
+      <p class="bq-hint">Her gün havuzdan bir şarkı çıkar, her seferinde başka birinin önerisi.</p>
+      <input class="sg-input" id="sg-q" type="search" placeholder="Şarkı ya da sanatçı ara…" enterkeyhint="search" aria-label="Şarkı ara">
+      <div id="sg-results"></div>
+    </div>
+    <div id="sg-pick" hidden>
+      <div id="sg-picked"></div>
+      <label class="bq-label" for="sg-link">Spotify / YouTube Music linki <span>isteğe bağlı</span></label>
+      <input class="sg-input" id="sg-link" type="url" placeholder="Şarkının paylaş linkini yapıştır">
+      <p class="qz-note" id="sg-link-hint"></p>
+      <button type="submit" class="qz-send" id="sg-save">Havuza ekle</button>
+      <button type="button" class="qz-link" id="sg-back">← Başka şarkı seç</button>
+    </div>
+  </form>
+</div>
+
 <div id="app-layout">
   <div id="left-panel">
     <details class="panel widget" data-panel="calendar" data-view="cal" data-default-open>
@@ -179,6 +208,11 @@
         <div class="cal-days-hdr"><div>Pzt</div><div>Sal</div><div>Çar</div><div>Per</div><div>Cum</div><div>Cmt</div><div>Paz</div></div>
         <div class="cal-grid" id="cal-grid"></div>
       </div>
+    </details>
+
+    <details class="panel widget" data-panel="song" data-view="song" data-default-open>
+      <summary><span class="p-title">🎵 Günün Şarkısı</span></summary>
+      <div class="p-body" id="song-body"><p class="qz-note">Yükleniyor…</p></div>
     </details>
   </div>
 
@@ -272,7 +306,7 @@
       </div>
     </details>
 
-    <details class="panel widget" data-panel="wheel" data-view="wheel">
+    <details class="panel widget" data-panel="wheel" data-view="films">
       <summary><span class="p-title">🎰 Bu Gece Ne İzlesek?</span></summary>
       <div class="p-body">
         <form class="mood-box" id="mood-form" autocomplete="off">
@@ -305,9 +339,9 @@
   <button class="tab on" data-tab="home"><span>🏠</span>Ana Sayfa</button>
   <button class="tab" data-tab="cal"><span>📅</span>Takvim</button>
   <button class="tab" data-tab="films"><span>🎬</span>Filmler</button>
-  <button class="tab" data-tab="wheel"><span>🎰</span>Çark</button>
+  <button class="tab" data-tab="song"><span>🎵</span>Şarkı</button>
 </nav>
 
-<script type="module" src="js/app.js?v=28"></script>
+<script type="module" src="js/app.js?v=29"></script>
 </body>
 </html>
