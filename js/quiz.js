@@ -3,12 +3,13 @@
 // open up step by step: a day's questions when the day begins, its answers once you've answered.
 // Rules and points: quiz-core.js. Writing a bonus question: bonus-form.js.
 import { ref, onValue, get, set, serverTimestamp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-database.js";
-import { db, $, el, badge, toast, errMsg, state, trDayKey, USERS } from "./core.js?v=31";
-import { START, PER_DAY, BONUS_POINTS, addDays, dayEnd, afterReset, valid, scoresFrom, streakOf } from "./quiz-core.js?v=31";
-import { initBonusForm, openBonusForm, withdrawBonus } from "./bonus-form.js?v=31";
+import { db, $, el, badge, toast, errMsg, state, trDayKey, USERS } from "./core.js?v=32";
+import { START, PER_DAY, BONUS_POINTS, addDays, dayEnd, afterReset, valid, scoresFrom, streakOf } from "./quiz-core.js?v=32";
+import { initBonusForm, openBonusForm, withdrawBonus } from "./bonus-form.js?v=32";
 
 const LETTERS = ["A", "B", "C", "D"];
 const ctx = { trivia: {}, keys: {}, slots: {}, bonusAns: {}, bonusKeys: {} };
+let round = null, asked = null;                // bonus round number, and who has written in which round (null = not loaded)
 const days = {}, bonus = {};                  // loaded questions: days[<day>] = [{c,q,o}] | null, bonus[<day>] = {q,o}
 let started = false, picked = null, bPicked = null, ready = false, dayError = "";
 
@@ -64,7 +65,9 @@ async function loadOnce() {
 
 export function initQuiz() {
   if (started) return; started = true;
-  initBonusForm({ slots: () => ctx.slots });
+  initBonusForm({ slots: () => ctx.slots, round: () => round || 1 });
+  onValue(ref(db, "bonus_round"), s => { round = s.val() || 1; render(); }, () => { round = 1; render(); });
+  onValue(ref(db, "bonus_pending"), s => { asked = s.val() || {}; render(); }, () => { asked = {}; render(); });
   const watch = (path, field) => onValue(ref(db, path), s => { ctx[field] = s.val() || {}; render(); load(); },
     e => { if (field === "trivia") $("quiz-body").textContent = "Sorular yüklenemedi: " + errMsg(e); });
   watch("trivia", "trivia"); watch("bonus_slots", "slots"); watch("bonus_ans", "bonusAns");
@@ -201,22 +204,25 @@ function bonusCard(today) {
 // Write your own question / your question waiting in line / who's next
 function askRow(today) {
   const box = el("div", "qz-ask"), future = Object.entries(ctx.slots).filter(([k]) => k > today).sort(([a], [b]) => a < b ? -1 : 1);
-  const mine = future.find(([, s]) => s.by === me());
+  const mine = future.find(([, s]) => s.by === me()), others = future.filter(([, s]) => s.by !== me());
+  const used = asked?.[me()] && (asked[me()].round || 1) >= round;      // one question per person per round
   if (mine) {
     const back = el("button", "qz-link", "Geri çek"); back.type = "button";
     back.addEventListener("click", () => withdrawBonus(mine[0]));
     box.append(el("span", null, `✍️ Yazdığın soru hazır, ${dayText(mine[0])} yayında.`), back);
-  } else {
+  } else if (used) {
+    if (others.length) box.appendChild(el("span", "qz-asknote", "✍️ Sen bonus sorunu sordun, sıra diğerlerinde."));
+  } else if (round && asked) {
     const b = el("button", "qz-askbtn", "✍️ Bonus soru yaz"); b.type = "button";
     b.addEventListener("click", () => openBonusForm());
     box.append(b, el("span", "qz-asknote", "Bir günün bonus sorusunu sen sor"));
   }
-  const others = future.filter(([, s]) => s.by !== me());
   if (others.length) {
     const q = el("div", "qz-queue"); q.appendChild(el("span", null, "Sırada:"));
     others.slice(0, 4).forEach(([k, s]) => q.append(badge(s.by, "qz-badge"), el("span", null, dayText(k))));
     box.appendChild(q);
   }
+  box.hidden = !box.childNodes.length;
   return box;
 }
 

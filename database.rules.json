@@ -133,7 +133,7 @@
         ".write": "auth != null && root.child('members').child(auth.uid).child('name').exists() && !newData.exists() && (root.child('films').child($photo).child('uploader').val() === root.child('members').child(auth.uid).child('name').val() || root.child('foods').child($photo).child('uploader').val() === root.child('members').child(auth.uid).child('name').val() || root.child('drinks').child($photo).child('uploader').val() === root.child('members').child(auth.uid).child('name').val())",
         "$cid": {
           ".write": "auth != null && root.child('members').child(auth.uid).child('name').exists() && ((!data.exists() && newData.child('by').val() === root.child('members').child(auth.uid).child('name').val()) || (data.exists() && !newData.exists() && data.child('by').val() === root.child('members').child(auth.uid).child('name').val()))",
-          ".validate": "newData.hasChildren(['by', 'text', 't']) && newData.child('text').isString() && newData.child('text').val().length > 0 && newData.child('text').val().length <= 300 && newData.child('t').val() === now && (root.child('films').child($photo).exists() || root.child('foods').child($photo).exists() || root.child('drinks').child($photo).exists())",
+          ".validate": "newData.hasChildren(['by', 'text', 't']) && newData.child('text').isString() && newData.child('text').val().length > 0 && newData.child('text').val().length <= 300 && newData.child('t').val() === now && (root.child('films').child($photo).exists() || root.child('song_days').child($photo).exists() || root.child('foods').child($photo).exists() || root.child('drinks').child($photo).exists())",
           "$other": {
             ".validate": "$other === 'by' || $other === 'text' || $other === 't'"
           }
@@ -213,8 +213,8 @@
     "bonus_pending": {
       ".read": "auth != null && root.child('members').child(auth.uid).child('name').exists()",
       "$name": {
-        ".write": "auth != null && root.child('members').child(auth.uid).child('name').exists() && $name === root.child('members').child(auth.uid).child('name').val() && ((newData.exists() && (!data.exists() || data.child('start').val() <= now) && newData.parent().parent().child('bonus_slots').child(newData.child('day').val()).child('by').val() === root.child('members').child(auth.uid).child('name').val()) || (!newData.exists() && data.exists() && !newData.parent().parent().child('bonus_slots').child(data.child('day').val()).exists()))",
-        ".validate": "newData.hasChildren(['day', 'start']) && newData.child('day').isString() && newData.child('start').isNumber()"
+        ".write": "auth != null && root.child('members').child(auth.uid).child('name').exists() && $name === root.child('members').child(auth.uid).child('name').val() && ((newData.exists() && (!data.exists() || (data.child('start').val() <= now && (data.child('round').isNumber() ? data.child('round').val() : 1) < (root.child('bonus_round').isNumber() ? root.child('bonus_round').val() : 1))) && newData.parent().parent().child('bonus_slots').child(newData.child('day').val()).child('by').val() === root.child('members').child(auth.uid).child('name').val()) || (!newData.exists() && data.exists() && !newData.parent().parent().child('bonus_slots').child(data.child('day').val()).exists()))",
+        ".validate": "newData.hasChildren(['day', 'start']) && newData.child('day').isString() && newData.child('start').isNumber() && (newData.child('round').isNumber() ? newData.child('round').val() : 1) === (root.child('bonus_round').isNumber() ? root.child('bonus_round').val() : 1)"
       }
     },
     "bonus_ans": {
@@ -322,6 +322,20 @@
         },
         "$other": {
           ".validate": "$other === 'id' || $other === 'by' || $other === 'start' || $other === 't'"
+        }
+      }
+    },
+    "bonus_round": {
+      ".read": "auth != null && root.child('members').child(auth.uid).child('name').exists()",
+      ".write": false
+    },
+    "likes": {
+      ".read": "auth != null && root.child('members').child(auth.uid).child('name').exists()",
+      "$id": {
+        ".write": "auth != null && root.child('members').child(auth.uid).child('name').exists() && !newData.exists() && root.child('films').child($id).child('uploader').val() === root.child('members').child(auth.uid).child('name').val()",
+        "$name": {
+          ".write": "auth != null && root.child('members').child(auth.uid).child('name').exists() && $name === root.child('members').child(auth.uid).child('name').val()",
+          ".validate": "newData.val() === true && (root.child('films').child($id).exists() || root.child('song_days').child($id).exists())"
         }
       }
     }

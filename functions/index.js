@@ -74,16 +74,17 @@ exports.notifyOnActivity = onValueCreated({ ref: "/activity/{id}", instance: DB_
 exports.notifyOnComment = onValueCreated({ ref: "/comments/{photo}/{cid}", instance: DB_INSTANCE }, async event => {
   const c = event.data.val(), { photo, cid } = event.params;
   if (!c || (typeof c.t === "number" && Date.now() - c.t > 15 * 60e3)) return;
-  const [food, drink, film, thread, tokSnap] = await Promise.all([
+  const [food, drink, film, song, thread, tokSnap] = await Promise.all([
     root().child(`foods/${photo}/uploader`).get(),
     root().child(`drinks/${photo}/uploader`).get(),
     root().child(`films/${photo}`).get(),
+    root().child(`song_days/${photo}`).get(),
     root().child(`comments/${photo}`).get(),
     root().child("push_tokens").get(),
   ]);
-  const f = film.val();
+  const f = film.val(), sg = song.val();
   const target = food.exists() ? { type: "food", uploader: food.val() } : drink.exists() ? { type: "drink", uploader: drink.val() }
-    : f ? { type: "film", uploader: f.uploader, title: f.title } : null;
+    : f ? { type: "film", uploader: f.uploader, title: f.title } : sg ? { type: "song", uploader: sg.by, title: sg.title } : null;
   if (!target) return;
   const sends = L.buildCommentSends(c, cid, { id: photo, ...target }, thread.val(), tokSnap.val());
   if (!sends.length || !(await takeQuota())) return;

@@ -723,3 +723,19 @@ body.dark .qz-askbtn{color:#c084fc}
 .sg-web{font-size:.76rem;color:var(--text-muted);padding:8px 4px}
 .tab.song-new::after{content:"";position:absolute;top:9px;left:calc(50% + 9px);width:9px;height:9px;border-radius:50%;background:#ef4444;box-shadow:0 0 0 2px var(--topbar-bg)}
 @media(max-width:600px){.sg-input{font-size:16px}}
+
+/* likes and quick emojis */
+.like-btn{border:none;background:none;color:var(--text-muted);font:inherit;font-size:.7rem;cursor:pointer;padding:3px 2px;white-space:nowrap}
+.like-btn.on{font-weight:700;color:var(--text)}
+.like-btn:active,.emo:active{transform:scale(1.25)}
+.liked{font-size:.74rem;color:var(--text-muted);margin:4px 0}
+.sg-social{display:flex;justify-content:center;gap:8px;margin-top:8px}
+.sg-social .like-btn,.sg-social .fc-btn{font-size:.8rem;padding:7px 14px;border-radius:999px;border:1px solid var(--input-border)}
+#song-body .liked{text-align:center}
+.sg-end{display:flex;align-items:center;gap:6px;flex-shrink:0}
+.emo-bar{display:flex;gap:4px;justify-content:space-between;margin-bottom:8px}
+.lb-comments .emo-bar{margin-bottom:0}
+.emo{flex:1;min-width:0;height:38px;border:none;border-radius:12px;background:rgba(150,140,130,.16);font-size:1.15rem;line-height:1;cursor:pointer;transition:transform .12s}
+.emo:disabled{opacity:.5}
+.lbc-text.big{font-size:1.7rem;line-height:1.25}
+.qz-ask[hidden]{display:none}

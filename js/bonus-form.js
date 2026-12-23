@@ -1,13 +1,13 @@
-// "Bonus soru yaz": a friend writes a bonus question for the quiz. One question per person can wait in
-// line; once it has been played, the button comes back. The question takes the first free day from tomorrow
+// "Bonus soru yaz": a friend writes a bonus question for the quiz. Everybody writes one
+// question per round; a new round starts when the database's bonus_round number goes up. The question takes the first free day from tomorrow
 // on. The database rules keep the question and its answer hidden from everybody else until then.
 import { ref, get, update } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-database.js";
-import { db, $, el, toast, confirm2, errMsg, state, trDayKey } from "./core.js?v=31";
-import { checkQuestion, nextFreeDay, dayStart } from "./quiz-core.js?v=31";
-import { reviewQuestion } from "./ai.js?v=31";
+import { db, $, el, toast, confirm2, errMsg, state, trDayKey } from "./core.js?v=32";
+import { checkQuestion, nextFreeDay, dayStart } from "./quiz-core.js?v=32";
+import { reviewQuestion } from "./ai.js?v=32";
 
 const DRAFT = "bq:draft", LETTERS = ["A", "B", "C", "D"];
-let getSlots = () => ({}), correct = null, busy = false, reviewedFor = "";
+let getSlots = () => ({}), getRound = () => 1, correct = null, busy = false, reviewedFor = "";
 const inputs = () => [0, 1, 2, 3].map(i => $("bq-o" + i));
 const values = () => ({ q: $("bq-q").value.trim().replace(/\s+/g, " "), o: inputs().map(x => x.value.trim().replace(/\s+/g, " ")), c: correct });
 
@@ -66,7 +66,7 @@ async function save(v) {
     try {
       await update(ref(db), {
         [`bonus_slots/${day}`]: { by: me, start }, [`bonus/${day}`]: { q, o: order.map(k => v.o[k]) },
-        [`bonus_keys/${day}`]: order.indexOf(v.c), [`bonus_pending/${me}`]: { day, start },
+        [`bonus_keys/${day}`]: order.indexOf(v.c), [`bonus_pending/${me}`]: { day, start, round: getRound() },
       });
       return day;
     } catch (e) { if (i >= 2) throw e; skip.add(day); }      // someone took that day a moment ago: next one
@@ -85,8 +85,8 @@ export async function withdrawBonus(day) {
   } catch (e) { toast("Geri çekilemedi: " + errMsg(e), "err"); }
 }
 
-export function initBonusForm({ slots }) {
-  getSlots = slots;
+export function initBonusForm({ slots, round }) {
+  getSlots = slots; getRound = round;
   const rows = $("bq-opts");
   [0, 1, 2, 3].forEach(i => {
     const row = el("div", "bq-row"), r = el("button", "bq-r", LETTERS[i]), inp = el("input");

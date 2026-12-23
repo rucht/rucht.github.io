@@ -1,29 +1,44 @@
-// Comments (comments/<photo or film id>/<id>) and the AI card in the opened photo view: "Bu ne yemeği?"
+// Comments (comments/<photo id, film id or song day>/<id>) and the AI card in the opened photo view: "Bu ne yemeği?"
 // (ai_food/<photoId>) and "Tarifini ver" (ai_recipe/<photoId>), each asked once and saved for everyone.
 // These nodes are small text, so they're read whole and kept live.
 import { ref, onValue, push, set, remove, serverTimestamp }
   from "https://www.gstatic.com/firebasejs/13.5.1/firebase-database.js";
-import { db, $, el, badge, toast, errMsg, state, timeAgo } from "./core.js?v=31";
-import { identifyDish, dishRecipe, aiErrorText } from "./ai.js?v=31";
+import { db, $, el, badge, toast, errMsg, state, timeAgo } from "./core.js?v=32";
+import { likedText, onLikes } from "./likes.js?v=32";
+import { identifyDish, dishRecipe, aiErrorText } from "./ai.js?v=32";
 
-let comments = {}, aiInfo = {}, recipes = {}, current = null, film = null, onCountsChange = null;
+let comments = {}, aiInfo = {}, recipes = {}, current = null, thread = null, onCountsChange = null;
 const aiBusy = new Set(), recipeBusy = new Set();
 
 export const commentCount = id => Object.keys(comments[id] || {}).length;
+
+// Quick emojis above the comment box, different for each kind of content
+const EMOJIS = {
+  song: ["🎶", "🔥", "💃", "🎧", "😭", "😴"],
+  food: ["😋", "🤤", "👨‍🍳", "🌶️", "🍽️", "🤢"],
+  drink: ["🍻", "🥂", "☕", "🧊", "😍", "🥴"],
+  film: ["🍿", "🤯", "😂", "😭", "😱", "🥱"],
+};
+const ONLY_EMOJI = /^(?:\p{Extended_Pictographic}|\p{Emoji_Modifier}|\u200d|\ufe0f|\s)+$/u;
 
 export function initPhotoExtras(onChange) {
   onCountsChange = onChange;
   onValue(ref(db, "comments"), s => {
     comments = s.val() || {}; onCountsChange?.();
-    if (current) renderComments(); if (film) renderFilmComments();
+    if (current) renderComments(); if (thread) renderItemComments();
   }, () => {});
   onValue(ref(db, "ai_food"), s => { aiInfo = s.val() || {}; if (current) renderAi(); }, () => {});
   onValue(ref(db, "ai_recipe"), s => { recipes = s.val() || {}; if (current) renderAi(); }, () => {});
+  onLikes(() => { if (thread) renderItemComments(); });
   wireForm("lb-cform", "lb-cin", "lb-csend", () => current?.item.id);
-  wireForm("fc-form", "fc-in", "fc-send", () => film?.id);
-  const close = () => { film = null; $("fc-modal").classList.remove("on"); };
+  wireForm("fc-form", "fc-in", "fc-send", () => thread?.id);
+  const close = () => { thread = null; $("fc-modal").classList.remove("on"); };
   $("fc-close").addEventListener("click", close);
   $("fc-modal").addEventListener("click", e => { if (e.target.id === "fc-modal") close(); });
+}
+async function sendComment(id, text) {
+  try { await set(push(ref(db, `comments/${id}`)), { by: state.me.name, text, t: serverTimestamp() }); return true; }
+  catch (err) { toast("Yorum gönderilemedi: " + errMsg(err), "err"); return false; }
 }
 function wireForm(form, input, button, getId) {
   $(form).addEventListener("submit", async e => {
@@ -31,20 +46,47 @@ function wireForm(form, input, button, getId) {
     const inp = $(input), text = inp.value.trim().slice(0, 300), id = getId();
     if (!text || !id || !state.me) return;
     const btn = $(button); btn.disabled = true;
-    try { await set(push(ref(db, `comments/${id}`)), { by: state.me.name, text, t: serverTimestamp() }); inp.value = ""; }
-    catch (err) { toast("Yorum gönderilemedi: " + errMsg(err), "err"); }
-    finally { btn.disabled = false; }
+    if (await sendComment(id, text)) inp.value = "";
+    btn.disabled = false;
+  });
+}
+// Tap: sends the emoji as a comment. If something is already typed, the emoji is added to that text instead.
+function emojiBar(barId, inputId, kind, id) {
+  const bar = $(barId); bar.innerHTML = "";
+  EMOJIS[kind].forEach(x => {
+    const b = el("button", "emo", x); b.type = "button"; b.setAttribute("aria-label", `${x} gönder`);
+    b.addEventListener("click", async () => {
+      const inp = $(inputId);
+      if (inp.value.trim()) { inp.value = `${inp.value.trimEnd()} ${x}`.slice(0, 300); inp.focus(); return; }
+      if (!state.me) return;
+      bar.querySelectorAll("button").forEach(y => { y.disabled = true; });
+      await sendComment(id, x);
+      bar.querySelectorAll("button").forEach(y => { y.disabled = false; });
+    });
+    bar.appendChild(b);
   });
 }
 
-/* ── comments on a film or series ────────────────────────────────── */
-export function openFilmComments(f) {
-  film = f; $("fc-in").value = "";
-  $("fc-film").textContent = (f.title || "Film") + (f.year ? ` (${f.year})` : "");
-  renderFilmComments();
+/* ── comments on a film, a series or a day's song ────────────────── */
+function openThread(id, kind, title) {
+  thread = { id }; $("fc-in").value = "";
+  $("fc-film").textContent = title;
+  emojiBar("fc-emo", "fc-in", kind, id);
+  renderItemComments();
   $("fc-modal").classList.add("on");
 }
-const renderFilmComments = () => renderThread(film.id, $("fc-list"), $("fc-title"));
+export const openFilmComments = f => openThread(f.id, "film", (f.title || "Film") + (f.year ? ` (${f.year})` : ""));
+export const openSongComments = (day, s) => openThread(day, "song", `🎵 ${s.title} – ${s.artist}`);
+function renderItemComments() {
+  const t = likedText(thread.id); $("fc-likes").textContent = t; $("fc-likes").hidden = !t;
+  renderThread(thread.id, $("fc-list"), $("fc-title"));
+}
+export function commentButton(id, title, onOpen, empty = "💬 Yorum yaz") {
+  const n = commentCount(id), b = el("button", "fc-btn" + (n ? " has" : ""), n ? `💬 ${n}` : empty);
+  b.type = "button"; b.setAttribute("aria-label", `${title} yorumları`);
+  b.addEventListener("click", e => { e.stopPropagation(); onOpen(); });
+  return b;
+}
 
 // Called by the lightbox each time it shows a photo. getImage() resolves to the best data URL available.
 export function showPhotoSide(item, type, getImage) {
@@ -52,6 +94,7 @@ export function showPhotoSide(item, type, getImage) {
   const meta = $("lb-meta"); meta.innerHTML = "";
   if (item.uploader) meta.appendChild(badge(item.uploader, "lb-ubadge"));
   meta.appendChild(el("span", "lb-when", item.timestamp ? timeAgo(item.timestamp) : ""));
+  emojiBar("lb-emo", "lb-cin", type === "drink" ? "drink" : "food", item.id);
   renderAi(); renderComments();
 }
 export function hidePhotoSide() { current = null; }
@@ -149,7 +192,7 @@ function renderThread(id, list, title) {
       del.addEventListener("click", async () => { try { await remove(ref(db, `comments/${id}/${c.k}`)); } catch (e) { toast("Silinemedi: " + errMsg(e), "err"); } });
       head.appendChild(del);
     }
-    row.append(head, el("div", "lbc-text", c.text || ""));
+    row.append(head, el("div", "lbc-text" + (ONLY_EMOJI.test(c.text || "") ? " big" : ""), c.text || ""));
     list.appendChild(row);
   });
   list.scrollTop = list.scrollHeight;

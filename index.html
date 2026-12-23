@@ -19,7 +19,7 @@
 <link rel="manifest" href="manifest.webmanifest"/>
 <link rel="preconnect" href="https://fonts.googleapis.com"/>
 <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet"/>
-<link rel="stylesheet" href="css/style.css?v=31"/>
+<link rel="stylesheet" href="css/style.css?v=32"/>
 </head>
 <body data-tab="home">
 
@@ -70,6 +70,7 @@
     <div class="lb-comments">
       <div class="lbc-title" id="lb-ctitle">💬 Yorumlar</div>
       <div class="lbc-list" id="lb-clist"></div>
+      <div class="emo-bar" id="lb-emo"></div>
       <form class="lbc-form" id="lb-cform" autocomplete="off">
         <input id="lb-cin" type="text" maxlength="300" placeholder="Yorum yaz…" enterkeyhint="send" aria-label="Yorum yaz">
         <button id="lb-csend" type="submit" aria-label="Gönder">➤</button>
@@ -138,8 +139,10 @@
   <div class="modal-box fc-box">
     <button class="modal-close" id="fc-close" aria-label="Kapat">×</button>
     <h3 id="fc-film"></h3>
+    <p class="liked" id="fc-likes" hidden></p>
     <div class="lbc-title" id="fc-title">💬 Yorumlar</div>
     <div class="lbc-list" id="fc-list"></div>
+    <div class="emo-bar" id="fc-emo"></div>
     <form class="lbc-form" id="fc-form" autocomplete="off">
       <input id="fc-in" type="text" maxlength="300" placeholder="Yorum yaz…" enterkeyhint="send" aria-label="Yorum yaz">
       <button id="fc-send" type="submit" aria-label="Gönder">➤</button>
@@ -151,7 +154,7 @@
   <form class="modal-box bq-box" id="bq-form" autocomplete="off">
     <button type="button" class="modal-close" id="bq-close" aria-label="Kapat">×</button>
     <h3>✍️ Bonus soru yaz</h3>
-    <p class="bq-hint">Yazdığın soru, sıradaki boş günde herkese bonus soru olarak çıkar (✕2 puan). Sen kendi soruna cevap veremezsin. O güne kadar soruyu senden başka kimse göremez.</p>
+    <p class="bq-hint">Yazdığın soru, sıradaki boş günde herkese bonus soru olarak çıkar (✕2 puan). Sen kendi soruna cevap veremezsin. O güne kadar soruyu senden başka kimse göremez. Herkesin <b>bir</b> soru hakkı var.</p>
     <label class="bq-label" for="bq-q">Soru <span id="bq-count"></span></label>
     <textarea id="bq-q" rows="3" maxlength="200" placeholder="ör. Türkiye'nin en uzun kıyı şeridine sahip ili hangisidir?"></textarea>
     <div class="bq-label" id="bq-ol">Şıklar <span>doğru olanın harfine dokun</span></div>
@@ -334,6 +337,6 @@
   <button class="tab" data-tab="song"><span>🎵</span>Şarkı</button>
 </nav>
 
-<script type="module" src="js/app.js?v=31"></script>
+<script type="module" src="js/app.js?v=32"></script>
 </body>
 </html>

@@ -1,5 +1,5 @@
 // Song of the day: which song is next, and links that open it in the listener's own app. No browser UI here.
-import { addDays, dayStart } from "./quiz-core.js?v=31";
+import { addDays, dayStart } from "./quiz-core.js?v=32";
 
 const norm = s => String(s || "").toLocaleLowerCase("tr").replace(/\((feat|with|ft)\.?[^)]*\)|\[[^\]]*\]/g, "").replace(/[^\p{L}\p{N}]+/gu, "");
 export const songKey = s => norm(s.title) + "|" + norm(s.artist);

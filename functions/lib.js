@@ -74,15 +74,15 @@ function buildSend(a, id, tokensByName, recentActivity) {
 function buildCommentSends(c, cid, photo, allComments, tokensByName) {
   if (!c || typeof c.by !== "string" || typeof c.text !== "string" || !photo) return [];
   const text = c.text.length > 90 ? c.text.slice(0, 88) + "…" : c.text;
-  const film = photo.type === "film", title = String(photo.title || "film").slice(0, 60);
+  const song = photo.type === "song", film = photo.type === "film" || song, title = String(photo.title || "film").slice(0, 60);
   const kind = photo.type === "drink" ? "içecek" : "yemek";
-  const link = `${SITE}#${film ? "films" : photo.type}/${photo.id}`;
+  const link = `${SITE}#${photo.type === "film" ? "films" : photo.type}/${photo.id}`;
   const tag = `comment-${photo.id}`;
   const sends = [];
   const owner = photo.uploader;
   if (owner && owner !== c.by) {
     const t = tokensOf(tokensByName, [owner]);
-    if (t.length) sends.push({ targets: t, message: webpushMessage(t, film ? `💬 ${c.by}, eklediğin ${title} için yazdı: “${text}”` : `💬 ${c.by} ${kind} fotoğrafına yorum yaptı: “${text}”`, { tag, link }) });
+    if (t.length) sends.push({ targets: t, message: webpushMessage(t, film ? `💬 ${c.by}, ${song ? "önerdiğin" : "eklediğin"} ${title} için yazdı: “${text}”` : `💬 ${c.by} ${kind} fotoğrafına yorum yaptı: “${text}”`, { tag, link }) });
   }
   const others = [...new Set(Object.entries(allComments || {}).filter(([k]) => k !== cid).map(([, x]) => x && x.by))]
     .filter(n => n && n !== c.by && n !== owner);
