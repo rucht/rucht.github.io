@@ -3,19 +3,19 @@ import { ref, onValue, get, push, update, remove, runTransaction, query, limitTo
 import { GoogleAuthProvider, signInWithPopup, onAuthStateChanged, signOut }
   from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
 import { db, auth, $, el, PLACEHOLDER, safeUrl, safeImg, userInfo, badge, toast, confirm2, resizeToDataUrl,
-  fetchWithTimeout, errMsg, state, canDelete, dayKey, USERS } from "./core.js?v=32";
-import { initCities } from "./cities.js?v=32";
-import { initPresence, renderPresence } from "./presence.js?v=32";
-import { initQuiz } from "./quiz.js?v=32";
-import { initSong, renderSong } from "./song.js?v=32";
-import { initHolidays, loadTodayHolidays } from "./holidays.js?v=32";
-import { initPanels, onPanelOpen, openPanel } from "./panels.js?v=32";
-import { initActivity, addActivity, dropActivity, commit, isNew } from "./activity.js?v=32";
-import { initPush } from "./push.js?v=32";
-import { initDiag } from "./diag.js?v=32";
-import { initPhotoExtras, showPhotoSide, hidePhotoSide, commentCount, commentButton, openFilmComments, openSongComments } from "./photo-extras.js?v=32";
-import { initLikes, likeButton, likesReady, onLikes } from "./likes.js?v=32";
-import { pickFilms, aiErrorText } from "./ai.js?v=32";
+  fetchWithTimeout, errMsg, state, canDelete, dayKey, USERS } from "./core.js?v=33";
+import { initCities } from "./cities.js?v=33";
+import { initPresence, renderPresence } from "./presence.js?v=33";
+import { initQuiz } from "./quiz.js?v=33";
+import { initSong, renderSong } from "./song.js?v=33";
+import { initHolidays, loadTodayHolidays } from "./holidays.js?v=33";
+import { initPanels, onPanelOpen, openPanel } from "./panels.js?v=33";
+import { initActivity, addActivity, dropActivity, commit, isNew } from "./activity.js?v=33";
+import { initPush } from "./push.js?v=33";
+import { initDiag } from "./diag.js?v=33";
+import { initPhotoExtras, showPhotoSide, hidePhotoSide, commentCount, commentButton, openFilmComments, openSongComments } from "./photo-extras.js?v=33";
+import { initReactions, reactButton, reactionsReady, onReactions } from "./reactions.js?v=33";
+import { pickFilms, aiErrorText } from "./ai.js?v=33";
 
 /* ── THEME ───────────────────────────────────────────────────────── */
 const themeBtn = $("theme-btn");
@@ -430,15 +430,16 @@ function mkFilm(f) {
   const meta = el("div", "film-meta");
   if (f.uploader) meta.appendChild(badge(f.uploader, "fbadge"));
   meta.appendChild(starLine(f.rating));
-  if (likesReady()) meta.appendChild(likeButton(f.id, f.title || "Film"));
-  meta.appendChild(commentButton(f.id, f.title || "Film", () => openFilmComments(f)));
-  info.append(t, meta);
+  const social = el("div", "film-social");
+  if (reactionsReady()) social.appendChild(reactButton(f.id, "film", f.title || "Film"));
+  social.appendChild(commentButton(f.id, f.title || "Film", () => openFilmComments(f)));
+  info.append(t, meta, social);
   div.append(poster, info);
   if (canDelete(f)) {
     const d = el("button", "del-film-btn", "×"); d.setAttribute("aria-label", "Listeden sil"); d.title = "Sil";
     d.addEventListener("click", async () => {
       if (!await confirm2(`“${f.title || "Film"}” listeden silinsin mi?`)) return;
-      try { await commit(dropActivity({ [`films/${f.id}`]: null, [`comments/${f.id}`]: null, ...(likesReady() && { [`likes/${f.id}`]: null }) }, f.id)); toast("Film silindi", "inf"); } catch (e) { toast("Silinemedi: " + errMsg(e), "err"); }
+      try { await commit(dropActivity({ [`films/${f.id}`]: null, [`comments/${f.id}`]: null, ...(reactionsReady() && { [`likes/${f.id}`]: null }) }, f.id)); toast("Film silindi", "inf"); } catch (e) { toast("Silinemedi: " + errMsg(e), "err"); }
     });
     div.appendChild(d);
   }
@@ -646,7 +647,18 @@ renderCal();
 // New photos are stored twice: a small thumbnail in the list (loads fast) and the full image
 // in photos_full/<id>, fetched only when someone opens it. Only the newest PAGE photos load at first.
 const PAGE = 12;
-function setupGallery(inputId, dbPath, galleryId, moreId, emoji, type) {
+// The first version's nameless like counter on a photo (one per device); see reactions.js
+function oldLikes(dbPath, id, count) {
+  const key = "lkd_" + id, get1 = () => { try { return !!localStorage.getItem(key); } catch { return false; } };
+  const old = { count: Number(count) || 0, get mine() { return get1(); }, async toggle() {
+    const on = get1();
+    await runTransaction(ref(db, `${dbPath}/${id}/reactions`), cur => on ? Math.max((cur || 0) - 1, 0) : (cur || 0) + 1);
+    try { on ? localStorage.removeItem(key) : localStorage.setItem(key, "1"); } catch {}
+    old.count = Math.max(old.count + (on ? -1 : 1), 0);
+  } };
+  return old;
+}
+function setupGallery(inputId, dbPath, galleryId, moreId, type) {
   const moreBtn = $(moreId), gal = $(galleryId);
   let items = [], limit = PAGE, unsub = null;
 
@@ -658,16 +670,7 @@ function setupGallery(inputId, dbPath, galleryId, moreId, emoji, type) {
       if (isNew(type, item)) { wrap.classList.add("is-new"); wrap.appendChild(el("span", "new-tag on-photo", "YENİ")); }
       const img = el("img"); img.loading = "lazy"; img.alt = ""; img.src = safeImg(item.thumb || item.url) || "";
       img.addEventListener("click", () => openLB(items, i, dbPath));
-      const react = el("button", "react-btn", `${emoji} ${item.reactions ? (item.reactions > 8 ? "8+" : item.reactions) : ""}`);
-      if (localStorage.getItem("lkd_" + item.id)) react.classList.add("liked");
-      react.addEventListener("click", e => {
-        e.stopPropagation();
-        const key = "lkd_" + item.id, liked = localStorage.getItem(key);
-        runTransaction(ref(db, `${dbPath}/${item.id}/reactions`), cur => liked ? Math.max((cur || 0) - 1, 0) : (cur || 0) + 1)
-          .then(() => liked ? localStorage.removeItem(key) : localStorage.setItem(key, "1"))
-          .catch(err => toast(errMsg(err), "err"));
-      });
-      wrap.append(img, react);
+      wrap.append(img, reactButton(item.id, type, type === "drink" ? "İçecek" : "Yemek", item.oldLikes));
       const nC = commentCount(item.id);
       if (nC) wrap.appendChild(el("span", "cmt-chip", `💬 ${nC}`));
       if (canDelete(item)) {
@@ -675,7 +678,7 @@ function setupGallery(inputId, dbPath, galleryId, moreId, emoji, type) {
         del.addEventListener("click", async e => {
           e.stopPropagation();
           if (!await confirm2("Bu fotoğrafı silmek istiyor musun?")) return;
-          const changes = dropActivity({ [`${dbPath}/${item.id}`]: null, [`comments/${item.id}`]: null, [`ai_food/${item.id}`]: null, [`ai_recipe/${item.id}`]: null }, item.id);
+          const changes = dropActivity({ [`${dbPath}/${item.id}`]: null, [`comments/${item.id}`]: null, [`likes/${item.id}`]: null, [`ai_food/${item.id}`]: null, [`ai_recipe/${item.id}`]: null }, item.id);
           if (item.thumb) changes[`photos_full/${item.id}`] = null;
           try { await commit(changes); toast("Fotoğraf silindi", "inf"); } catch (err) { toast("Silinemedi: " + errMsg(err), "err"); }
         });
@@ -690,7 +693,7 @@ function setupGallery(inputId, dbPath, galleryId, moreId, emoji, type) {
     if (unsub) unsub();
     unsub = onValue(query(ref(db, dbPath), limitToLast(limit)), snap => {
       const d = snap.val() || {};
-      items = Object.keys(d).reverse().map(k => ({ id: k, ...d[k] }));
+      items = Object.keys(d).reverse().map(k => ({ id: k, ...d[k], oldLikes: oldLikes(dbPath, k, d[k].reactions) }));
       render();
     }, err => toast("Fotoğraflar yüklenemedi: " + errMsg(err), "err"));
   }
@@ -714,8 +717,8 @@ function setupGallery(inputId, dbPath, galleryId, moreId, emoji, type) {
   });
   return { subscribe, render };
 }
-const foodGallery = setupGallery("food-in", "foods", "food-gallery", "food-more", "😋", "food");
-const drinkGallery = setupGallery("drink-in", "drinks", "drink-gallery", "drink-more", "🍹", "drink");
+const foodGallery = setupGallery("food-in", "foods", "food-gallery", "food-more", "food");
+const drinkGallery = setupGallery("drink-in", "drinks", "drink-gallery", "drink-more", "drink");
 
 /* ── CURRENCY ────────────────────────────────────────────────────── */
 async function fetchEurRates() {
@@ -759,7 +762,7 @@ function openFromHash() {
     get(ref(db, `song_days/${photoId}`)).then(s => { if (s.exists()) openSongComments(photoId, s.val()); }).catch(() => {});
   const path = { food: "foods", drink: "drinks" }[key];
   if (path && photoId && /^[\w-]+$/.test(photoId)) {
-    get(ref(db, `${path}/${photoId}`)).then(s => { if (s.exists()) openLB([{ id: photoId, ...s.val() }], 0, path); }).catch(() => {});
+    get(ref(db, `${path}/${photoId}`)).then(s => { if (s.exists()) openLB([{ id: photoId, ...s.val(), oldLikes: oldLikes(path, photoId, s.val().reactions) }], 0, path); }).catch(() => {});
   }
 }
 
@@ -774,7 +777,7 @@ function startData() {
   initActivity(() => { renderFilms(); foodGallery.render(); drinkGallery.render(); });
   initPush();
   initPhotoExtras(() => { foodGallery.render(); drinkGallery.render(); renderFilms(); renderSong(); });
-  onLikes(() => { renderFilms(); renderSong(); }); initLikes();
+  onReactions(() => { foodGallery.render(); drinkGallery.render(); renderFilms(); renderSong(); }); initReactions();
   openFromHash();
   cities.subscribePhotos();
   initPresence();

@@ -3,22 +3,15 @@
 // These nodes are small text, so they're read whole and kept live.
 import { ref, onValue, push, set, remove, serverTimestamp }
   from "https://www.gstatic.com/firebasejs/13.5.1/firebase-database.js";
-import { db, $, el, badge, toast, errMsg, state, timeAgo } from "./core.js?v=32";
-import { likedText, onLikes } from "./likes.js?v=32";
-import { identifyDish, dishRecipe, aiErrorText } from "./ai.js?v=32";
+import { db, $, el, badge, toast, errMsg, state, timeAgo } from "./core.js?v=33";
+import { reactBar, onReactions } from "./reactions.js?v=33";
+import { identifyDish, dishRecipe, aiErrorText } from "./ai.js?v=33";
 
 let comments = {}, aiInfo = {}, recipes = {}, current = null, thread = null, onCountsChange = null;
 const aiBusy = new Set(), recipeBusy = new Set();
 
 export const commentCount = id => Object.keys(comments[id] || {}).length;
 
-// Quick emojis above the comment box, different for each kind of content
-const EMOJIS = {
-  song: ["🎶", "🔥", "💃", "🎧", "😭", "😴"],
-  food: ["😋", "🤤", "👨‍🍳", "🌶️", "🍽️", "🤢"],
-  drink: ["🍻", "🥂", "☕", "🧊", "😍", "🥴"],
-  film: ["🍿", "🤯", "😂", "😭", "😱", "🥱"],
-};
 const ONLY_EMOJI = /^(?:\p{Extended_Pictographic}|\p{Emoji_Modifier}|\u200d|\ufe0f|\s)+$/u;
 
 export function initPhotoExtras(onChange) {
@@ -29,7 +22,7 @@ export function initPhotoExtras(onChange) {
   }, () => {});
   onValue(ref(db, "ai_food"), s => { aiInfo = s.val() || {}; if (current) renderAi(); }, () => {});
   onValue(ref(db, "ai_recipe"), s => { recipes = s.val() || {}; if (current) renderAi(); }, () => {});
-  onLikes(() => { if (thread) renderItemComments(); });
+  onReactions(() => { if (thread) renderItemComments(); if (current) renderReactions(); });
   wireForm("lb-cform", "lb-cin", "lb-csend", () => current?.item.id);
   wireForm("fc-form", "fc-in", "fc-send", () => thread?.id);
   const close = () => { thread = null; $("fc-modal").classList.remove("on"); };
@@ -50,35 +43,17 @@ function wireForm(form, input, button, getId) {
     btn.disabled = false;
   });
 }
-// Tap: sends the emoji as a comment. If something is already typed, the emoji is added to that text instead.
-function emojiBar(barId, inputId, kind, id) {
-  const bar = $(barId); bar.innerHTML = "";
-  EMOJIS[kind].forEach(x => {
-    const b = el("button", "emo", x); b.type = "button"; b.setAttribute("aria-label", `${x} gönder`);
-    b.addEventListener("click", async () => {
-      const inp = $(inputId);
-      if (inp.value.trim()) { inp.value = `${inp.value.trimEnd()} ${x}`.slice(0, 300); inp.focus(); return; }
-      if (!state.me) return;
-      bar.querySelectorAll("button").forEach(y => { y.disabled = true; });
-      await sendComment(id, x);
-      bar.querySelectorAll("button").forEach(y => { y.disabled = false; });
-    });
-    bar.appendChild(b);
-  });
-}
-
 /* ── comments on a film, a series or a day's song ────────────────── */
 function openThread(id, kind, title) {
-  thread = { id }; $("fc-in").value = "";
+  thread = { id, kind }; $("fc-in").value = "";
   $("fc-film").textContent = title;
-  emojiBar("fc-emo", "fc-in", kind, id);
   renderItemComments();
   $("fc-modal").classList.add("on");
 }
 export const openFilmComments = f => openThread(f.id, "film", (f.title || "Film") + (f.year ? ` (${f.year})` : ""));
 export const openSongComments = (day, s) => openThread(day, "song", `🎵 ${s.title} – ${s.artist}`);
 function renderItemComments() {
-  const t = likedText(thread.id); $("fc-likes").textContent = t; $("fc-likes").hidden = !t;
+  reactBar($("fc-rx"), thread.id, thread.kind);
   renderThread(thread.id, $("fc-list"), $("fc-title"));
 }
 export function commentButton(id, title, onOpen, empty = "💬 Yorum yaz") {
@@ -94,9 +69,9 @@ export function showPhotoSide(item, type, getImage) {
   const meta = $("lb-meta"); meta.innerHTML = "";
   if (item.uploader) meta.appendChild(badge(item.uploader, "lb-ubadge"));
   meta.appendChild(el("span", "lb-when", item.timestamp ? timeAgo(item.timestamp) : ""));
-  emojiBar("lb-emo", "lb-cin", type === "drink" ? "drink" : "food", item.id);
-  renderAi(); renderComments();
+  renderReactions(); renderAi(); renderComments();
 }
+const renderReactions = () => reactBar($("lb-rx"), current.item.id, current.type === "drink" ? "drink" : "food", current.item.oldLikes);
 export function hidePhotoSide() { current = null; }
 
 /* ── AI card ─────────────────────────────────────────────────────── */

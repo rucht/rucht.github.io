@@ -2,10 +2,10 @@
 // song of the day (song_days/<day>). The first visitor of a day writes the pick, which song-core.js works
 // out the same way on every device; the database accepts only one per day.
 import { ref, onValue, push, set, remove, serverTimestamp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-database.js";
-import { db, $, el, badge, toast, confirm2, errMsg, safeUrl, state, trDayKey, fetchWithTimeout } from "./core.js?v=32";
-import { likeButton, likesReady, likedText } from "./likes.js?v=32";
-import { commentButton, openSongComments } from "./photo-extras.js?v=32";
-import { pickSong, songKey, openLinks, addDays, dayStart } from "./song-core.js?v=32";
+import { db, $, el, badge, toast, confirm2, errMsg, safeUrl, state, trDayKey, fetchWithTimeout } from "./core.js?v=33";
+import { reactButton, reactionsReady } from "./reactions.js?v=33";
+import { commentButton, openSongComments } from "./photo-extras.js?v=33";
+import { pickSong, songKey, openLinks, addDays, dayStart } from "./song-core.js?v=33";
 
 const MAX_WAITING = 40;                        // songs one person can have waiting in the pool
 const ua = navigator.userAgent;
@@ -66,9 +66,8 @@ function render() {
     b.addEventListener("click", () => openChooser(s));
     const by = el("div", "sg-by"); by.append(badge(s.by, "fbadge"), el("span", null, "önerdi"));
     box.append(b, by);
-    if (likesReady()) {                          // comments on songs came with the same rules as the likes
-      const bar = el("div", "sg-social"); bar.append(likeButton(today, s.title, "Beğen"), commentButton(today, s.title, () => openSongComments(today, s))); box.appendChild(bar);
-      const t = likedText(today); if (t) box.appendChild(el("p", "liked", t));
+    if (reactionsReady()) {                      // comments on songs came with the same rules as the reactions
+      const bar = el("div", "sg-social"); bar.append(reactButton(today, "song", s.title), commentButton(today, s.title, () => openSongComments(today, s))); box.appendChild(bar);
     }
   } else box.appendChild(el("p", "qz-note", Object.keys(songs).length ? "Bugünün şarkısı seçiliyor…" : "Havuz boş. İlk şarkıyı ekle, hemen bugünün şarkısı olsun!"));
 
@@ -99,7 +98,7 @@ function render() {
   if (old.length) {
     const d = el("details", "sg-more"); d.appendChild(el("summary", null, "Önceki günler"));
     old.forEach(k => { const end = el("div", "sg-end"); end.appendChild(badge(days[k].by, "fbadge"));
-      if (likesReady()) end.append(likeButton(k, days[k].title), commentButton(k, days[k].title, () => openSongComments(k, days[k]), "💬"));
+      if (reactionsReady()) end.append(reactButton(k, "song", days[k].title), commentButton(k, days[k].title, () => openSongComments(k, days[k]), "💬"));
       const r = row(days[k], end); r.classList.add("link"); r.tabIndex = 0; r.setAttribute("role", "button");
       r.addEventListener("click", () => openChooser(days[k])); r.addEventListener("keydown", e => { if (e.key === "Enter" && e.target === r) openChooser(days[k]); }); d.appendChild(r); });
     keepOpen(d, "old"); box.appendChild(d);

@@ -332,12 +332,16 @@
     "likes": {
       ".read": "auth != null && root.child('members').child(auth.uid).child('name').exists()",
       "$id": {
-        ".write": "auth != null && root.child('members').child(auth.uid).child('name').exists() && !newData.exists() && root.child('films').child($id).child('uploader').val() === root.child('members').child(auth.uid).child('name').val()",
+        ".write": "auth != null && root.child('members').child(auth.uid).child('name').exists() && !newData.exists() && (root.child('films').child($id).child('uploader').val() === root.child('members').child(auth.uid).child('name').val() || root.child('foods').child($id).child('uploader').val() === root.child('members').child(auth.uid).child('name').val() || root.child('drinks').child($id).child('uploader').val() === root.child('members').child(auth.uid).child('name').val())",
         "$name": {
           ".write": "auth != null && root.child('members').child(auth.uid).child('name').exists() && $name === root.child('members').child(auth.uid).child('name').val()",
-          ".validate": "newData.val() === true && (root.child('films').child($id).exists() || root.child('song_days').child($id).exists())"
+          ".validate": "(newData.val() === true || (newData.isString() && newData.val().length > 0 && newData.val().length <= 12)) && (root.child('films').child($id).exists() || root.child('song_days').child($id).exists() || root.child('foods').child($id).exists() || root.child('drinks').child($id).exists())"
         }
       }
+    },
+    "likes_emoji": {
+      ".read": "auth != null && root.child('members').child(auth.uid).child('name').exists()",
+      ".write": false
     }
   }
 }
