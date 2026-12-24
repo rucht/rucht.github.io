@@ -1,7 +1,7 @@
 // ⚖️ A ruling of the group about the quiz, shown only to the person concerned. The points are in
 // quiz-core.js (PENALTIES); this is the notice asking them to swap their leaked bonus question.
 // It goes away by itself once a new question has been sent (new ones carry a time, "t"), or when the time is up.
-import { $, el } from "./core.js?v=34";
+import { $, el } from "./core.js?v=35";
 
 const RULING = { name: "KBE", until: Date.parse("2026-12-25T21:00:00Z") };   // midnight in Turkey, 25 → 26 Dec
 

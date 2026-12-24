@@ -3,13 +3,16 @@
 // open up step by step: a day's questions when the day begins, its answers once you've answered.
 // Rules and points: quiz-core.js. Writing a bonus question: bonus-form.js.
 import { ref, onValue, get, set, serverTimestamp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-database.js";
-import { db, $, el, badge, toast, errMsg, state, trDayKey, USERS } from "./core.js?v=34";
-import { START, PER_DAY, BONUS_POINTS, addDays, dayEnd, afterReset, valid, scoresFrom, streakOf } from "./quiz-core.js?v=34";
-import { renderRuling } from "./court.js?v=34";
-import { initBonusForm, openBonusForm, withdrawBonus } from "./bonus-form.js?v=34";
+import { db, $, el, badge, toast, errMsg, state, trDayKey, USERS } from "./core.js?v=35";
+import { START, PER_DAY, BONUS_POINTS, addDays, dayEnd, afterReset, valid, scoresFrom, streakOf } from "./quiz-core.js?v=35";
+import { renderRuling } from "./court.js?v=35";
+import { initBonusForm, openBonusForm, withdrawBonus } from "./bonus-form.js?v=35";
 
 const LETTERS = ["A", "B", "C", "D"];
 const ctx = { trivia: {}, keys: {}, slots: {}, bonusAns: {}, bonusKeys: {} };
+export const quizCtx = ctx;                    // also read by the analysis (stats.js)
+const watchers = [];
+export const onQuiz = fn => watchers.push(fn);
 let round = null, asked = null;                // bonus round number, and who has written in which round (null = not loaded)
 const days = {}, bonus = {};                  // loaded questions: days[<day>] = [{c,q,o}] | null, bonus[<day>] = {q,o}
 let started = false, picked = null, bPicked = null, ready = false, dayError = "";
@@ -270,5 +273,6 @@ function render() {
     : bonusLeft ? "⭐ Bonus soru seni bekliyor" : keys && days[today] ? `✓ Bugün ${[0, 1].filter(i => mine[i]?.a === keys[i]).length}/2` : "";
   meta.classList.toggle("alert", !!(left || bonusLeft));
   updateCountdown();
+  if (ready) watchers.forEach(f => f());
   if (asked) renderRuling(me(), Object.entries(ctx.slots).find(([k, s]) => k > today && s.by === me()), asked[me()], { withdraw: withdrawBonus, write: openBonusForm });
 }

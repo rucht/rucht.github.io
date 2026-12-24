@@ -2,10 +2,10 @@
 // song of the day (song_days/<day>). The first visitor of a day writes the pick, which song-core.js works
 // out the same way on every device; the database accepts only one per day.
 import { ref, onValue, push, set, remove, serverTimestamp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-database.js";
-import { db, $, el, badge, toast, confirm2, errMsg, safeUrl, state, trDayKey, fetchWithTimeout } from "./core.js?v=34";
-import { reactButton, reactionsReady } from "./reactions.js?v=34";
-import { commentButton, openSongComments } from "./photo-extras.js?v=34";
-import { pickSong, songKey, openLinks, addDays, dayStart } from "./song-core.js?v=34";
+import { db, $, el, badge, toast, confirm2, errMsg, safeUrl, state, trDayKey, fetchWithTimeout } from "./core.js?v=35";
+import { reactButton, reactionsReady } from "./reactions.js?v=35";
+import { commentButton, openSongComments } from "./photo-extras.js?v=35";
+import { pickSong, songKey, openLinks, addDays, dayStart } from "./song-core.js?v=35";
 
 const MAX_WAITING = 40;                        // songs one person can have waiting in the pool
 const ua = navigator.userAgent;

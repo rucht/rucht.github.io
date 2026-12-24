@@ -2,9 +2,9 @@
 // question per round; a new round starts when the database's bonus_round number goes up. The question takes the first free day from tomorrow
 // on. The database rules keep the question and its answer hidden from everybody else until then.
 import { ref, get, update, serverTimestamp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-database.js";
-import { db, $, el, toast, confirm2, errMsg, state, trDayKey } from "./core.js?v=34";
-import { checkQuestion, nextFreeDay, dayStart } from "./quiz-core.js?v=34";
-import { reviewQuestion } from "./ai.js?v=34";
+import { db, $, el, toast, confirm2, errMsg, state, trDayKey } from "./core.js?v=35";
+import { checkQuestion, nextFreeDay, dayStart } from "./quiz-core.js?v=35";
+import { reviewQuestion } from "./ai.js?v=35";
 
 const DRAFT = "bq:draft", LETTERS = ["A", "B", "C", "D"];
 let getSlots = () => ({}), getRound = () => 1, correct = null, busy = false, reviewedFor = "";
