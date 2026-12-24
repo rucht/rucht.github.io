@@ -2,7 +2,7 @@
 // first version). One per person and item. Every kind of content has its own set of emojis and its own question.
 // Photos also carry an older nameless counter ("reactions"), which is shown together with the new ones.
 import { ref, get, onValue, set, remove } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-database.js";
-import { db, el, toast, errMsg, state } from "./core.js?v=35";
+import { db, el, toast, errMsg, state } from "./core.js?v=36";
 
 const KINDS = {
   song:  { ask: "Bu şarkı sana ne yaptı?",  set: ["❤️", "🔥", "💃", "🎧", "🎶", "😭", "😴"], face: "🎶" },

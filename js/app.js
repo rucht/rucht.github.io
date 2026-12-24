@@ -3,20 +3,20 @@ import { ref, onValue, get, push, update, remove, runTransaction, query, limitTo
 import { GoogleAuthProvider, signInWithPopup, onAuthStateChanged, signOut }
   from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
 import { db, auth, $, el, PLACEHOLDER, safeUrl, safeImg, userInfo, badge, toast, confirm2, resizeToDataUrl,
-  fetchWithTimeout, errMsg, state, canDelete, dayKey, USERS } from "./core.js?v=35";
-import { initCities } from "./cities.js?v=35";
-import { initPresence, renderPresence } from "./presence.js?v=35";
-import { initQuiz } from "./quiz.js?v=35";
-import { initSong, renderSong } from "./song.js?v=35";
-import { initHolidays, loadTodayHolidays } from "./holidays.js?v=35";
-import { initStats } from "./stats.js?v=35";
-import { initPanels, onPanelOpen, openPanel } from "./panels.js?v=35";
-import { initActivity, addActivity, dropActivity, commit, isNew } from "./activity.js?v=35";
-import { initPush } from "./push.js?v=35";
-import { initDiag } from "./diag.js?v=35";
-import { initPhotoExtras, showPhotoSide, hidePhotoSide, commentCount, commentButton, openFilmComments, openSongComments } from "./photo-extras.js?v=35";
-import { initReactions, reactButton, reactionsReady, onReactions } from "./reactions.js?v=35";
-import { pickFilms, aiErrorText } from "./ai.js?v=35";
+  fetchWithTimeout, errMsg, state, canDelete, dayKey, USERS } from "./core.js?v=36";
+import { initCities } from "./cities.js?v=36";
+import { initPresence, renderPresence } from "./presence.js?v=36";
+import { initQuiz } from "./quiz.js?v=36";
+import { initSong, renderSong } from "./song.js?v=36";
+import { initHolidays, loadTodayHolidays } from "./holidays.js?v=36";
+import { initStats } from "./stats.js?v=36";
+import { initPanels, onPanelOpen, openPanel } from "./panels.js?v=36";
+import { initActivity, addActivity, dropActivity, commit, isNew } from "./activity.js?v=36";
+import { initPush } from "./push.js?v=36";
+import { initDiag } from "./diag.js?v=36";
+import { initPhotoExtras, showPhotoSide, hidePhotoSide, commentCount, commentButton, openFilmComments, openSongComments } from "./photo-extras.js?v=36";
+import { initReactions, reactButton, reactionsReady, onReactions } from "./reactions.js?v=36";
+import { pickFilms, aiErrorText } from "./ai.js?v=36";
 
 /* ── THEME ───────────────────────────────────────────────────────── */
 const themeBtn = $("theme-btn");

@@ -3,9 +3,9 @@
 // These nodes are small text, so they're read whole and kept live.
 import { ref, onValue, push, set, remove, serverTimestamp }
   from "https://www.gstatic.com/firebasejs/13.5.1/firebase-database.js";
-import { db, $, el, badge, toast, errMsg, state, timeAgo } from "./core.js?v=35";
-import { reactBar, onReactions } from "./reactions.js?v=35";
-import { identifyDish, dishRecipe, aiErrorText } from "./ai.js?v=35";
+import { db, $, el, badge, toast, errMsg, state, timeAgo } from "./core.js?v=36";
+import { reactBar, onReactions } from "./reactions.js?v=36";
+import { identifyDish, dishRecipe, aiErrorText } from "./ai.js?v=36";
 
 let comments = {}, aiInfo = {}, recipes = {}, current = null, thread = null, onCountsChange = null;
 const aiBusy = new Set(), recipeBusy = new Set();

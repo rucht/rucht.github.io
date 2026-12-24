@@ -1,5 +1,5 @@
 // Quiz analysis: pure calculations (no browser code), from finished days only, so today's answers never leak.
-import { START, PER_DAY, addDays, dayStart, valid } from "./quiz-core.js?v=35";
+import { START, PER_DAY, addDays, dayStart, valid } from "./quiz-core.js?v=36";
 
 export const MIN_CAT = 3;                        // answers needed before a category says anything about a person
 const MIN_PAIR = 8, MIN_VOTES = 4;               // shared questions for a "brain twin"; answers for wolf / trap questions
@@ -50,8 +50,8 @@ export function analyse(list, names) {
     if (all.length >= MIN_VOTES) {
       if (right.length === 1) { P[right[0][0]].wolf++; wolves.push({ ...x, who: right[0][0], of: all.length }); }
       const votes = [0, 0, 0, 0]; all.forEach(([, a]) => votes[a.a]++);
-      const wrong = [0, 1, 2, 3].filter(i => i !== x.right).sort((a, b) => votes[b] - votes[a])[0];
-      if (votes[wrong] >= 2) traps.push({ ...x, wrong, fell: votes[wrong], of: all.length, share: votes[wrong] / all.length });
+      const missed = all.length - right.length, top = Math.max(...votes.filter((_, i) => i !== x.right));
+      if (missed >= 2) traps.push({ ...x, missed, of: all.length, top, wrong: [0, 1, 2, 3].filter(i => i !== x.right && votes[i] === top) });
     }
   }
   // people
@@ -82,7 +82,7 @@ export function analyse(list, names) {
     if (r.length) champs[c] = r.filter(x => sure(x) === sure(r[0]));
   });
   const fields = Object.entries(cats).filter(([, x]) => x.asked >= 2 && x.n >= 6).map(([c, x]) => ({ c, ...x, rate: rate(x) })).sort((a, b) => b.rate - a.rate);
-  return { people: P, cats, champs, wolves: wolves.reverse(), traps: traps.sort((a, b) => b.share - a.share || b.of - a.of || (a.day < b.day ? 1 : -1)), twins: pairs[0] || null, opposites: pairs.length > 1 ? pairs.at(-1) : null,
+  return { people: P, cats, champs, wolves: wolves.reverse(), traps: traps.sort((a, b) => sure({ ok: b.missed, n: b.of }) - sure({ ok: a.missed, n: a.of }) || b.top - a.top || (a.day < b.day ? 1 : -1)), twins: pairs[0] || null, opposites: pairs.length > 1 ? pairs.at(-1) : null,
     fields, asked: list.length, answers: Object.values(P).reduce((s, p) => s + p.n, 0) };
 }
 

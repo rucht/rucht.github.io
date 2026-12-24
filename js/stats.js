@@ -1,10 +1,10 @@
 // "📊 Quiz Analizi": the group's and each person's quiz analysis. Everything is worked out on this device from the
 // answers the quiz already loads; only the texts of finished questions are fetched (once, then remembered).
 import { ref, get } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-database.js";
-import { db, $, el, badge, state, trDayKey, USERS } from "./core.js?v=35";
-import { START, addDays } from "./quiz-core.js?v=35";
-import { quizCtx, onQuiz } from "./quiz.js?v=35";
-import { analyse, questionList, titleOf, habitOf, emojiOf, CATS, MIN_CAT } from "./stats-core.js?v=35";
+import { db, $, el, badge, state, trDayKey, USERS } from "./core.js?v=36";
+import { START, addDays } from "./quiz-core.js?v=36";
+import { quizCtx, onQuiz } from "./quiz.js?v=36";
+import { analyse, questionList, titleOf, habitOf, emojiOf, CATS, MIN_CAT } from "./stats-core.js?v=36";
 
 const LS = "quiz:q", ALL = "*";
 let questions = {}, view = ALL, opened = false, loading = false;
@@ -64,8 +64,11 @@ function groupView(A) {
     out.push(b);
   }
   if (A.traps.length) {
-    const b = box("🪤 En çok yanıltan soru"), x = A.traps[0];
-    b.appendChild(question(x, el("div", "st-bad", `✗ ${x.o[x.wrong]} · ${x.of} kişiden ${x.fell} kişi buna düştü`), el("div", "st-ok", `✓ ${x.o[x.right]}`)));
+    const b = box("🪤 En çok yanıltan sorular"); b.appendChild(note("En çok kişinin yanlış cevapladıkları"));
+    A.traps.slice(0, 3).forEach(x => b.appendChild(question(x,
+      el("div", "st-bad", x.missed === x.of ? `✗ Kimse bilemedi (${x.of} kişi)` : `✗ ${x.of} kişiden ${x.missed} kişi yanıldı`),
+      el("div", "st-ok", `✓ ${x.o[x.right]}`),
+      note(x.top > 1 ? `En çok düşülen şık: ${x.wrong.map(i => x.o[i]).join(", ")} (${x.top} kişi)` : "Herkes başka bir yanlışa gitti."))));
     out.push(b);
   }
   if (A.fields.length > 1) {
