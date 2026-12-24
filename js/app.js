@@ -3,19 +3,19 @@ import { ref, onValue, get, push, update, remove, runTransaction, query, limitTo
 import { GoogleAuthProvider, signInWithPopup, onAuthStateChanged, signOut }
   from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
 import { db, auth, $, el, PLACEHOLDER, safeUrl, safeImg, userInfo, badge, toast, confirm2, resizeToDataUrl,
-  fetchWithTimeout, errMsg, state, canDelete, dayKey, USERS } from "./core.js?v=33";
-import { initCities } from "./cities.js?v=33";
-import { initPresence, renderPresence } from "./presence.js?v=33";
-import { initQuiz } from "./quiz.js?v=33";
-import { initSong, renderSong } from "./song.js?v=33";
-import { initHolidays, loadTodayHolidays } from "./holidays.js?v=33";
-import { initPanels, onPanelOpen, openPanel } from "./panels.js?v=33";
-import { initActivity, addActivity, dropActivity, commit, isNew } from "./activity.js?v=33";
-import { initPush } from "./push.js?v=33";
-import { initDiag } from "./diag.js?v=33";
-import { initPhotoExtras, showPhotoSide, hidePhotoSide, commentCount, commentButton, openFilmComments, openSongComments } from "./photo-extras.js?v=33";
-import { initReactions, reactButton, reactionsReady, onReactions } from "./reactions.js?v=33";
-import { pickFilms, aiErrorText } from "./ai.js?v=33";
+  fetchWithTimeout, errMsg, state, canDelete, dayKey, USERS } from "./core.js?v=34";
+import { initCities } from "./cities.js?v=34";
+import { initPresence, renderPresence } from "./presence.js?v=34";
+import { initQuiz } from "./quiz.js?v=34";
+import { initSong, renderSong } from "./song.js?v=34";
+import { initHolidays, loadTodayHolidays } from "./holidays.js?v=34";
+import { initPanels, onPanelOpen, openPanel } from "./panels.js?v=34";
+import { initActivity, addActivity, dropActivity, commit, isNew } from "./activity.js?v=34";
+import { initPush } from "./push.js?v=34";
+import { initDiag } from "./diag.js?v=34";
+import { initPhotoExtras, showPhotoSide, hidePhotoSide, commentCount, commentButton, openFilmComments, openSongComments } from "./photo-extras.js?v=34";
+import { initReactions, reactButton, reactionsReady, onReactions } from "./reactions.js?v=34";
+import { pickFilms, aiErrorText } from "./ai.js?v=34";
 
 /* ── THEME ───────────────────────────────────────────────────────── */
 const themeBtn = $("theme-btn");

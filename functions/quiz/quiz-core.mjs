@@ -8,6 +8,8 @@
 export const START = "2026-12-13";            // first quiz day
 export const PER_DAY = 2;
 export const BONUS_POINTS = 2;                // a correct bonus answer counts double
+// Points taken away by a decision of the group. "day" = the day of the decision.
+export const PENALTIES = [{ name: "KBE", points: 2, day: "2026-12-24" }];   // got help with a bonus question
 const TR_OFFSET = 3 * 3600e3, DAY = 864e5;
 
 export const dayStart = key => Date.parse(key + "T00:00:00Z") - TR_OFFSET;   // midnight, Turkey time
@@ -68,6 +70,7 @@ export function scoresFrom(ctx, todayKey) {
     if (typeof right !== "number" || !by) continue;
     for (const [name, a] of Object.entries(byName || {})) if (name !== by && valid(a, key)) add(name, key, a.a === right, BONUS_POINTS);
   }
+  for (const x of PENALTIES) if (pts[x.name] && x.day <= todayKey) pts[x.name].ok = Math.max(0, pts[x.name].ok - x.points);
   for (const name in pts) pts[name].streak = streakOf(ctx, name, todayKey);
   return pts;
 }

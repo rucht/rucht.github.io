@@ -1,10 +1,10 @@
 // "Bonus soru yaz": a friend writes a bonus question for the quiz. Everybody writes one
 // question per round; a new round starts when the database's bonus_round number goes up. The question takes the first free day from tomorrow
 // on. The database rules keep the question and its answer hidden from everybody else until then.
-import { ref, get, update } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-database.js";
-import { db, $, el, toast, confirm2, errMsg, state, trDayKey } from "./core.js?v=33";
-import { checkQuestion, nextFreeDay, dayStart } from "./quiz-core.js?v=33";
-import { reviewQuestion } from "./ai.js?v=33";
+import { ref, get, update, serverTimestamp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-database.js";
+import { db, $, el, toast, confirm2, errMsg, state, trDayKey } from "./core.js?v=34";
+import { checkQuestion, nextFreeDay, dayStart } from "./quiz-core.js?v=34";
+import { reviewQuestion } from "./ai.js?v=34";
 
 const DRAFT = "bq:draft", LETTERS = ["A", "B", "C", "D"];
 let getSlots = () => ({}), getRound = () => 1, correct = null, busy = false, reviewedFor = "";
@@ -66,7 +66,7 @@ async function save(v) {
     try {
       await update(ref(db), {
         [`bonus_slots/${day}`]: { by: me, start }, [`bonus/${day}`]: { q, o: order.map(k => v.o[k]) },
-        [`bonus_keys/${day}`]: order.indexOf(v.c), [`bonus_pending/${me}`]: { day, start, round: getRound() },
+        [`bonus_keys/${day}`]: order.indexOf(v.c), [`bonus_pending/${me}`]: { day, start, round: getRound(), t: serverTimestamp() },
       });
       return day;
     } catch (e) { if (i >= 2) throw e; skip.add(day); }      // someone took that day a moment ago: next one

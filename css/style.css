@@ -765,3 +765,13 @@ body.dark .rx-pop{background:#20262f;color:#f1efe9;border-color:rgba(255,255,255
 @media(prefers-reduced-motion:reduce){.rx-pop,.rx-pop .rx-e{animation:none}}
 .lbc-text.big{font-size:1.7rem;line-height:1.25}
 .qz-ask[hidden]{display:none}
+
+/* ⚖️ ruling, shown only to the person concerned */
+#court-note{background:#fff7e0;color:#3b2a10;border:2px solid #b45309;border-radius:16px;padding:14px 16px;margin-bottom:14px;box-shadow:0 8px 24px rgba(180,83,9,.22);font-size:.86rem;line-height:1.5}
+#court-note[hidden]{display:none}
+#court-note p{margin:6px 0 0}
+.court-title{font-weight:800;font-size:1rem}
+.court-btn{margin-top:12px;border:none;border-radius:12px;background:#b45309;color:#fff;font:inherit;font-weight:700;padding:11px 16px;cursor:pointer}
+.court-btn:hover{background:#92400e}
+.court-small{font-size:.74rem;opacity:.8}
+body.dark #court-note{background:#2b2113;color:#f6e7c8;border-color:#d97706}

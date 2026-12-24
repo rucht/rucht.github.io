@@ -1,7 +1,7 @@
 // Public holidays per city (national + the city's state/region), from the free Nager.Date API,
 // shown as a 12-month calendar for one city at a time.
-import { $, el, fetchWithTimeout, pad2 } from "./core.js?v=33";
-import { CITIES } from "./config.js?v=33";
+import { $, el, fetchWithTimeout, pad2 } from "./core.js?v=34";
+import { CITIES } from "./config.js?v=34";
 
 const TTL = 7 * 24 * 3600e3;
 const memo = new Map();
