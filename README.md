@@ -21,7 +21,7 @@ The page needs this setup before it will work, because it now requires login.
 
 1. **Turn on Google login.** Firebase console → Authentication → Sign-in method → Google → Enable.
 2. **Allow the site's domain.** Authentication → Settings → Authorized domains → Add `rucht.github.io`.
-3. **Set the invite code.** Realtime Database → Data → add a child `config` with a child `inviteCode` set to a code you choose (for example `fortunately2027`). Share this code only in the group chat.
+3. **Set the invite code.** Realtime Database → Data → add a child `config` with a child `inviteCode` set to a code you choose, long and hard to guess. Share this code only in the group chat.
 4. **Publish the rules.** Realtime Database → Rules → replace everything with the contents of `database.rules.json` → Publish.
 
 ## How login works

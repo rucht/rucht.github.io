@@ -2,13 +2,17 @@
 // nightly notifications (functions/quiz/ holds a copy).
 //   • Daily questions: quiz_days/<day> = { start, q: [{ c, q, o: [4] }, …] }, readable once the day has begun.
 //   • Their answers:   quiz_keys/<day> = [n, n], readable after you've answered both (or the day is over).
-//   • Bonus question written by a friend: bonus_slots/<day> = { by, start }, bonus/<day> = { q, o },
-//     bonus_keys/<day> = n, bonus_ans/<day>/<name> = { a, t }.
+//   • Bonus questions written by friends, up to two a day. <slot> = the day, or the day + "-2" for the second one:
+//     bonus_slots/<slot> = { by, start }, bonus/<slot> = { q, o }, bonus_keys/<slot> = n, bonus_ans/<slot>/<name> = { a, t }.
 export const START = "2026-12-13";            // first quiz day
 export const PER_DAY = 2;
-export const BONUS_POINTS = 2;                // a correct bonus answer counts double
+const BONUS_SLOTS = ["", "-2"];               // two bonus questions a day
+export const slotDay = slot => slot.slice(0, 10);
+export const slotsOf = (slots, day) => BONUS_SLOTS.map(x => day + x).filter(k => slots?.[k]);
+// A correct bonus answer: 2 points in the first round (until 28 Dec 2026), 1 point since then.
+export const bonusWorth = slot => slotDay(slot) < "2026-12-29" ? 2 : 1;
 // Points taken away by a decision of the group. "day" = the day of the decision.
-export const PENALTIES = [{ name: "KBE", points: 2, day: "2026-12-24" }];   // got help with a bonus question
+export const PENALTIES = [{ name: "KBE", points: 2, day: "2026-12-24" }]; 
 const TR_OFFSET = 3 * 3600e3, DAY = 864e5;
 
 export const dayStart = key => Date.parse(key + "T00:00:00Z") - TR_OFFSET;   // midnight, Turkey time
@@ -48,7 +52,7 @@ export function streakOf(ctx, name, todayKey) {
   return n;
 }
 
-// Points: 1 per correct daily answer, BONUS_POINTS per correct bonus answer.
+// Points: 1 per correct daily answer, bonusWorth() per correct bonus answer.
 // ctx = { trivia, keys, slots, bonusAns, bonusKeys }; days whose answers aren't readable yet are left out.
 // Returns { name: { ok: points, played: questions answered, today: points today, streak } }.
 export function scoresFrom(ctx, todayKey) {
@@ -56,7 +60,7 @@ export function scoresFrom(ctx, todayKey) {
   const add = (name, key, right, worth) => {
     const p = (pts[name] ||= { ok: 0, played: 0, today: 0, streak: 0 });
     p.played++;
-    if (right) { p.ok += worth; if (key === todayKey) p.today += worth; }
+    if (right) { p.ok += worth; if (slotDay(key) === todayKey) p.today += worth; }
   };
   for (const [key, byName] of Object.entries(ctx.trivia || {})) {
     const keys = ctx.keys?.[key];
@@ -67,20 +71,21 @@ export function scoresFrom(ctx, todayKey) {
   for (const [key, byName] of Object.entries(ctx.bonusAns || {})) {
     const right = ctx.bonusKeys?.[key], by = ctx.slots?.[key]?.by;
     if (typeof right !== "number" || !by) continue;
-    for (const [name, a] of Object.entries(byName || {})) if (name !== by && valid(a, key)) add(name, key, a.a === right, BONUS_POINTS);
+    for (const [name, a] of Object.entries(byName || {})) if (name !== by && valid(a, slotDay(key))) add(name, key, a.a === right, bonusWorth(key));
   }
   for (const x of PENALTIES) if (pts[x.name] && x.day <= todayKey) pts[x.name].ok = Math.max(0, pts[x.name].ok - x.points);
   for (const name in pts) pts[name].streak = streakOf(ctx, name, todayKey);
   return pts;
 }
 
-// First free day for a new bonus question: from tomorrow on, one per day, and never the same person two days running.
+// First free place for a new bonus question: from tomorrow on, two per day, and never the same person twice in a
+// day or two days running. Returns a slot key.
 export function nextFreeDay(slots, me, todayKey, skip = new Set()) {
   for (let i = 1; i <= 60; i++) {
     const k = addDays(todayKey, i);
-    if (slots?.[k] || skip.has(k)) continue;
-    if (slots?.[addDays(k, -1)]?.by === me || slots?.[addDays(k, 1)]?.by === me) continue;
-    return k;
+    if ([-1, 0, 1].some(d => slotsOf(slots, addDays(k, d)).some(x => slots[x].by === me))) continue;
+    const free = BONUS_SLOTS.map(x => k + x).find(x => !slots?.[x] && !skip.has(x));
+    if (free) return free;
   }
   return null;
 }

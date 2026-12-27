@@ -1,10 +1,10 @@
 // "📊 Quiz Analizi": the group's and each person's quiz analysis. Everything is worked out on this device from the
 // answers the quiz already loads; only the texts of finished questions are fetched (once, then remembered).
 import { ref, get } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-database.js";
-import { db, $, el, badge, state, trDayKey, USERS } from "./core.js?v=36";
-import { START, addDays } from "./quiz-core.js?v=36";
-import { quizCtx, onQuiz } from "./quiz.js?v=36";
-import { analyse, questionList, titleOf, habitOf, emojiOf, CATS, MIN_CAT } from "./stats-core.js?v=36";
+import { db, $, el, badge, state, trDayKey, USERS } from "./core.js?v=37";
+import { START, addDays } from "./quiz-core.js?v=37";
+import { quizCtx, onQuiz } from "./quiz.js?v=37";
+import { analyse, questionList, titleOf, habitOf, emojiOf, CATS, MIN_CAT } from "./stats-core.js?v=37";
 
 const LS = "quiz:q", ALL = "*";
 let questions = {}, view = ALL, opened = false, loading = false;

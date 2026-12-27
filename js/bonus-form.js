@@ -1,10 +1,10 @@
 // "Bonus soru yaz": a friend writes a bonus question for the quiz. Everybody writes one
-// question per round; a new round starts when the database's bonus_round number goes up. The question takes the first free day from tomorrow
-// on. The database rules keep the question and its answer hidden from everybody else until then.
+// question per round; a new round starts when the database's bonus_round number goes up. The question takes the first free place from tomorrow
+// on (two per day). The database rules keep the question and its answer hidden from everybody else until then.
 import { ref, get, update, serverTimestamp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-database.js";
-import { db, $, el, toast, confirm2, errMsg, state, trDayKey } from "./core.js?v=36";
-import { checkQuestion, nextFreeDay, dayStart } from "./quiz-core.js?v=36";
-import { reviewQuestion } from "./ai.js?v=36";
+import { db, $, el, toast, confirm2, errMsg, state, trDayKey } from "./core.js?v=37";
+import { checkQuestion, nextFreeDay, dayStart, slotDay } from "./quiz-core.js?v=37";
+import { reviewQuestion } from "./ai.js?v=37";
 
 const DRAFT = "bq:draft", LETTERS = ["A", "B", "C", "D"];
 let getSlots = () => ({}), getRound = () => 1, correct = null, busy = false, reviewedFor = "";
@@ -50,7 +50,7 @@ async function submit() {
     const day = await save(v);
     try { localStorage.removeItem(DRAFT); } catch {}
     reviewedFor = ""; fill(null); $("bq-modal").classList.remove("on");
-    toast(`Soru sıraya girdi: ${Number(day.slice(8))}.${day.slice(5, 7)} günü yayında ⭐`, "ok", 5000);
+    toast(`Soru sıraya girdi: ${Number(day.slice(8, 10))}.${day.slice(5, 7)} günü yayında ⭐`, "ok", 5000);
   } catch (e) { toast("Gönderilemedi: " + errMsg(e), "err", 5000); }
   finally { busy = false; refresh(); }
 }
@@ -62,7 +62,7 @@ async function save(v) {
   for (let i = 0; ; i++) {
     const day = nextFreeDay(getSlots(), me, trDayKey(), skip);
     if (!day) throw new Error("Boş gün bulunamadı");
-    const start = dayStart(day);
+    const start = dayStart(slotDay(day));
     try {
       await update(ref(db), {
         [`bonus_slots/${day}`]: { by: me, start }, [`bonus/${day}`]: { q, o: order.map(k => v.o[k]) },

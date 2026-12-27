@@ -19,7 +19,7 @@
 <link rel="manifest" href="manifest.webmanifest"/>
 <link rel="preconnect" href="https://fonts.googleapis.com"/>
 <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet"/>
-<link rel="stylesheet" href="css/style.css?v=36"/>
+<link rel="stylesheet" href="css/style.css?v=37"/>
 </head>
 <body data-tab="home">
 
@@ -153,7 +153,7 @@
   <form class="modal-box bq-box" id="bq-form" autocomplete="off">
     <button type="button" class="modal-close" id="bq-close" aria-label="Kapat">×</button>
     <h3>✍️ Bonus soru yaz</h3>
-    <p class="bq-hint">Yazdığın soru, sıradaki boş günde herkese bonus soru olarak çıkar (✕2 puan). Sen kendi soruna cevap veremezsin. O güne kadar soruyu senden başka kimse göremez. Herkesin <b>bir</b> soru hakkı var.</p>
+    <p class="bq-hint">Yazdığın soru, sıradaki boş günde herkese bonus soru olarak çıkar (bilen 1 puan alır). Günde en fazla 2 bonus soru yayınlanır. Sen kendi soruna cevap veremezsin. O güne kadar soruyu senden başka kimse göremez. Herkesin <b>bir</b> soru hakkı var.</p>
     <label class="bq-label" for="bq-q">Soru <span id="bq-count"></span></label>
     <textarea id="bq-q" rows="3" maxlength="200" placeholder="ör. Türkiye'nin en uzun kıyı şeridine sahip ili hangisidir?"></textarea>
     <div class="bq-label" id="bq-ol">Şıklar <span>doğru olanın harfine dokun</span></div>
@@ -218,7 +218,6 @@
       <button type="button" id="push-nudge-open" class="pn-yes">Aç</button>
       <button type="button" id="push-nudge-close" class="pn-no" aria-label="Şimdi değil">×</button>
     </div>
-    <div id="court-note" hidden role="alert"></div>
     <div id="presence-strip" aria-label="Kim ne zaman buradaydı"></div>
 
     <details class="panel section" data-panel="cities" data-default-open>
@@ -342,6 +341,6 @@
   <button class="tab" data-tab="song"><span>🎵</span>Şarkı</button>
 </nav>
 
-<script type="module" src="js/app.js?v=36"></script>
+<script type="module" src="js/app.js?v=37"></script>
 </body>
 </html>

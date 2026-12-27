@@ -111,8 +111,8 @@ function quizDailyText(ctx, yesterdayKey, quiz) {
     const top = pts.filter(([, p]) => p.ok === pts[0][1].ok).map(([n]) => n);
     leader = ` · Lider: ${listNames(top)} (${pts[0][1].ok})`;
   }
-  const asker = ((ctx.slots || {})[quiz.addDays(yesterdayKey, 1)] || {}).by;
-  const bonus = asker ? ` · ⭐ Bonus soru: ${asker} soruyor (x2)` : "";
+  const askers = quiz.slotsOf(ctx.slots, quiz.addDays(yesterdayKey, 1)).map(k => ctx.slots[k].by);
+  const bonus = askers.length ? ` · ⭐ Bonus: ${listNames(askers)} soruyor` : "";
   return (parts.length
     ? `🧠 Yeni sorular hazır! Dün: ${parts.join(", ")}${leader}`
     : `🧠 Yeni sorular hazır! Bugünün 2 sorusu seni bekliyor${leader}`) + bonus;
