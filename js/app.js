@@ -3,22 +3,22 @@ import { ref, onValue, get, push, update, remove, runTransaction, query, limitTo
 import { GoogleAuthProvider, signInWithPopup, onAuthStateChanged, signOut }
   from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
 import { db, auth, $, el, PLACEHOLDER, safeUrl, safeImg, userInfo, badge, toast, confirm2, resizeToDataUrl,
-  fetchWithTimeout, errMsg, state, canDelete, dayKey, USERS } from "./core.js?v=39";
-import { initCities } from "./cities.js?v=39";
-import { initPresence, renderPresence } from "./presence.js?v=39";
-import { initQuiz } from "./quiz.js?v=39";
-import { initSong, renderSong } from "./song.js?v=39";
-import { initHolidays, loadTodayHolidays } from "./holidays.js?v=39";
-import { initWrapped } from "./wrapped.js?v=39";
-import { initNewYear } from "./newyear.js?v=39";
-import { initStats } from "./stats.js?v=39";
-import { initPanels, onPanelOpen, openPanel } from "./panels.js?v=39";
-import { initActivity, addActivity, dropActivity, commit, isNew } from "./activity.js?v=39";
-import { initPush } from "./push.js?v=39";
-import { initDiag } from "./diag.js?v=39";
-import { initPhotoExtras, showPhotoSide, hidePhotoSide, commentCount, commentButton, openFilmComments, openSongComments } from "./photo-extras.js?v=39";
-import { initReactions, reactButton, reactionsReady, onReactions } from "./reactions.js?v=39";
-import { pickFilms, aiErrorText } from "./ai.js?v=39";
+  fetchWithTimeout, errMsg, state, canDelete, dayKey, USERS } from "./core.js?v=40";
+import { initCities } from "./cities.js?v=40";
+import { initPresence, renderPresence } from "./presence.js?v=40";
+import { initQuiz } from "./quiz.js?v=40";
+import { initSong, renderSong } from "./song.js?v=40";
+import { initHolidays, loadTodayHolidays } from "./holidays.js?v=40";
+import { initWrapped } from "./wrapped.js?v=40";
+import { initNewYear } from "./newyear.js?v=40";
+import { initStats } from "./stats.js?v=40";
+import { initPanels, onPanelOpen, openPanel } from "./panels.js?v=40";
+import { initActivity, addActivity, dropActivity, commit, isNew } from "./activity.js?v=40";
+import { initPush } from "./push.js?v=40";
+import { initDiag } from "./diag.js?v=40";
+import { initPhotoExtras, showPhotoSide, hidePhotoSide, commentCount, commentButton, openFilmComments, openSongComments } from "./photo-extras.js?v=40";
+import { initReactions, reactButton, reactionsReady, onReactions } from "./reactions.js?v=40";
+import { pickFilms, aiErrorText } from "./ai.js?v=40";
 
 /* ── THEME ───────────────────────────────────────────────────────── */
 const themeBtn = $("theme-btn");

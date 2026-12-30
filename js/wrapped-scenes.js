@@ -1,7 +1,8 @@
 // 🎬 The scenes of the monthly "Wrapped": drawn on a 1080×1920 canvas purely from the time, so the same code plays on
 // the site (wrapped.js) and makes the video file. No photos, names or jokes live here: they come with the data.
 //   D = { month, year, next, nextYear, nums: [[n, label], …], nightmare: { q, right, of, ok } | null, me: {…} | null,
-//         awards: [{ name, color, light, rank, pts, art, title, text }], podium: [1st, 2nd, 3rd: { name, color, light, pts, line, img }] }
+//         awards: [{ name, color, light, rank, pts, art, title, text }], podium: [1st, 2nd, 3rd: { name, color, light, pts, line, img }],
+//         finale: { title, caption, img } | null }
 export const W = 1080, H = 1920;
 const TAU = Math.PI * 2, F = (w, s) => `${w} ${s}px Poppins, sans-serif`;
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
@@ -325,5 +326,15 @@ export function buildScenes(D) {
     show(g, t, [[1.5, 220, 420, GOLD, .9], [2, 870, 400, "#7ee0b5", .9], [3.1, 180, 1500, "#8fc7ff", 1], [3.6, 900, 1480, GOLD, 1], [4.4, 540, 380, "#ff8fd0", 1]]);
     g.globalAlpha = at(t, 5.6, .4); g.fillStyle = "#000"; g.fillRect(0, 0, W, H); g.globalAlpha = 1;
   }, (ac, o, t) => { syne(ac, o, t, 24, 40); crash(ac, o, t + 1.4, .1); });
+
+  if (D.finale?.img) add("finale", 6, (g, t) => {     // after the credits: the group's own joke picture
+    const p = D.finale, k = at(t, 1.1, .45); back0(g, "#2a2f45", "#0a0c16"); if (k) rays(g, W / 2, 1020, t, "#fff", .06);
+    para(g, p.title, W / 2, 400, 84, { w: 800, max: 940, lh: 1.16, a: at(t, .2, .4) });
+    const ih = 940, iw = Math.min(800, ih * p.img.width / p.img.height), hit = t > 1.55 ? Math.sin((t - 1.55) * 40) * 12 * Math.exp(-(t - 1.55) * 6) : 0;
+    if (k) { g.save(); g.translate(W / 2 + hit, 1110); g.rotate(-.035 + (1 - out(k)) * .5); const z = 2.6 - 1.6 * out(k) + .03 * Math.max(0, t - 1.6) / 4; g.scale(z, z); g.globalAlpha = clamp(k * 3);
+      g.shadowColor = "rgba(0,0,0,.55)"; g.shadowBlur = 60; g.shadowOffsetY = 22; g.fillStyle = "#fffdf7"; g.fillRect(-iw / 2 - 34, -ih / 2 - 34 - 50, iw + 68, ih + 68 + 116); g.shadowColor = "transparent";
+      g.imageSmoothingQuality = "high"; g.drawImage(p.img, -iw / 2, -ih / 2 - 50, iw, ih); text(g, p.caption, 0, ih / 2 + 58, 76, { c: "#1c1917", max: iw }); g.restore(); }
+    g.globalAlpha = Math.max(1 - at(t, 0, .25), at(t, 5.6, .4)); g.fillStyle = "#000"; g.fillRect(0, 0, W, H); g.globalAlpha = 1;
+  }, (ac, o, t) => { [.1, .45, .8].forEach((x, i) => tone(ac, o, t + x, hz(55 - i), .3, .16, "triangle")); whoosh(ac, o, t + 1.15); tone(ac, o, t + 1.5, 120, .5, .7, "sine", 34); noise(ac, o, t + 1.5, .5, .25, 900, "lowpass"); [[58, 1.9, .28], [57, 2.2, .28], [56, 2.5, .28], [55, 2.8, 1.2]].forEach(([n, x, l], i) => tone(ac, o, t + x, hz(n), l, .15, "sawtooth", i === 3 ? hz(51) : 0)); bed(ac, o, t + 4, 2, 0); });
   return S;
 }

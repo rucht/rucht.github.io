@@ -1,13 +1,13 @@
 // 🎬 Monthly "Wrapped": the player, and the data for the scenes (wrapped-scenes.js). Standings are worked out from the
-// quiz on this device; the photos and award texts are only in the database: wrapped/<month> = { open, photos, awards }.
-// On the last day of a month it opens at "open" once the regular players are done, and in any case when the month is over.
+// quiz on this device; the photos and texts are only in the database: wrapped/<month> = { open, photos, awards, finale, table }.
+// It opens at "open". "table" is the final standings, for somebody whose device can't see the last day's answers yet.
 import { ref, get, onValue } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-database.js";
-import { db, $, el, badge, toast, errMsg, state, trDayKey, userInfo, USERS } from "./core.js?v=39";
-import { quizCtx, onQuiz } from "./quiz.js?v=39";
-import { addDays, valid, monthOf, lastDayOf, scoresFrom, ranking, slotsOf } from "./quiz-core.js?v=39";
-import { monthFacts } from "./stats.js?v=39";
-import { titleOf } from "./stats-core.js?v=39";
-import { left } from "./newyear.js?v=39";
+import { db, $, el, toast, errMsg, state, trDayKey, userInfo, USERS } from "./core.js?v=40";
+import { quizCtx, onQuiz } from "./quiz.js?v=40";
+import { addDays, monthOf, lastDayOf, scoresFrom, ranking, slotsOf } from "./quiz-core.js?v=40";
+import { monthFacts } from "./stats.js?v=40";
+import { titleOf } from "./stats-core.js?v=40";
+import { left } from "./newyear.js?v=40";
 
 const opens = {};                                // month -> time it opens (null = there is none)
 const monthName = m => new Date(m + "-15T12:00:00Z").toLocaleDateString("tr-TR", { month: "long", timeZone: "UTC" }).replace(/^./, c => c.toLocaleUpperCase("tr"));
@@ -27,16 +27,13 @@ export function initWrapped() {
   }, 1000);
 }
 
-// { ready } | { soon: time } | { mine: true } | { wait: [names] } | null
+// { ready } | { soon: time } | null
 function status(m) {
   if (!opens[m]) return null;
   const today = trDayKey(), last = lastDayOf(m), c = quizCtx;
   if (today > last) return { ready: !!c.keys[last] };
   if (Date.now() < opens[m]) return { soon: opens[m] };
-  if (!c.keys[today] || slotsOf(c.slots, today).some(k => typeof c.bonusKeys[k] !== "number")) return { mine: true };
-  const done = n => [0, 1].every(i => valid(c.trivia[today]?.[n]?.[i], today)), regular = n => [1, 2, 3].some(d => c.trivia[addDays(today, -d)]?.[n]);
-  const wait = USERS.map(u => u.name).filter(n => regular(n) && !done(n));
-  return wait.length ? { wait } : { ready: true };
+  return { ready: true };
 }
 function render() {
   const box = $("wrapped-slot"), m = candidate(), s = state.me && status(m), today = trDayKey();
@@ -47,8 +44,6 @@ function render() {
   txt.append(el("b", null, `${monthName(m)} Wrapped`), sub); b.append(el("span", "wr-play", s.ready ? "▶" : "🎁"), txt);
   if (s.ready) sub.textContent = "Ayın şampiyonları, özel ödüller ve senin karnen hazır!";
   else if (s.soon) { sub.append("Açılmasına ", el("b", "wr-count", left(s.soon - Date.now()))); }
-  else if (s.mine) sub.textContent = "Açmak için önce bugünün sorularını ve bonusları bitir";
-  else if (s.wait) { sub.append("Ayın son soruları bitince açılacak. Beklenen: "); s.wait.forEach(n => sub.appendChild(badge(n, "qz-badge"))); }
   else sub.textContent = "Hazırlanıyor…";
   b.addEventListener("click", () => play(m)); box.replaceChildren(b);
 }
@@ -61,17 +56,17 @@ export function wrappedButton(m) {
 /* ── data for the scenes ─────────────────────────────────────────── */
 async function build(m) {
   const [extra, facts] = await Promise.all([get(ref(db, `wrapped/${m}`)).then(s => s.val() || {}), monthFacts(m)]);
-  const rows = ranking(scoresFrom(quizCtx, lastDayOf(m))).filter(([n]) => isUser(n)), most = Math.max(...rows.map(([, p]) => p.played), 0);
+  const last = lastDayOf(m), c = quizCtx, blind = !c.keys[last] || (trDayKey() === last && slotsOf(c.slots, last).some(k => typeof c.bonusKeys[k] !== "number"));
+  const rows = ranking(blind && extra.table ? extra.table : scoresFrom(c, last)).filter(([n]) => isUser(n)), most = Math.max(...rows.map(([, p]) => p.played), 0);
   const who = i => { const [name, p] = rows[i], u = userInfo(name); return { name, color: u.color, light: !!u.light, pts: p.ok, played: p.played, rank: i + 1 }; };
   const gap = (i, j) => rows[i] && rows[j] ? rows[i][1].ok - rows[j][1].ok : 0;
   const LINE = [
     gap(0, 1) ? `En yakın rakibine ${gap(0, 1)} puan fark attı.` : "Puanlar eşit, ama daha az soruyla zirvede!",
     gap(1, 2) ? `Gümüşü ${gap(1, 2)} puan farkla kaptı.` : "Puanlar eşit, ama daha az soruyla ikinci!",
     gap(1, 2) ? `Gümüş kupayı ${gap(1, 2)} puanla kaçırdı.` : "Gümüş kupayı kıl payı kaçırdı."];
+  const picture = async src => { if (typeof src !== "string" || !src.startsWith("data:image/")) return null; const img = new Image(); img.src = src; try { await img.decode(); return img; } catch { return null; } };
   const podium = await Promise.all(rows.slice(0, 3).map(async (_, i) => {
-    const p = { ...who(i), line: LINE[i], img: null }, src = extra.photos?.[p.name];
-    if (typeof src === "string" && src.startsWith("data:image/")) { const img = new Image(); img.src = src; try { await img.decode(); p.img = img; } catch {} }
-    return p;
+    const p = who(i); return { ...p, line: LINE[i], img: await picture(extra.photos?.[p.name]) };
   }));
   const awards = rows.slice(3).map((_, k) => {
     const p = who(k + 3), a = extra.awards?.[p.name] || { art: "rosette", title: "Ayın Yarışmacısı", text: "{n} soruda {pts} puan topladı. Yeni ayda gözü kürsüde!" };
@@ -79,8 +74,9 @@ async function build(m) {
     return { ...p, art: a.art, title: a.title, text: a.text.replace(/\{(\w+)\}/g, (_, x) => v[x] ?? "") };
   }).reverse().slice(-6);
   const mine = rows.findIndex(([n]) => n === state.me.name), trap = facts?.traps[0], fact = facts?.people[state.me.name], next = addDays(lastDayOf(m), 1);
+  const finale = extra.finale && { ...extra.finale, img: await picture(extra.finale.img) };
   return {
-    month: monthName(m), year: +m.slice(0, 4), next: monthName(monthOf(next)), nextYear: +next.slice(0, 4), podium, awards,
+    finale, month: monthName(m), year: +m.slice(0, 4), next: monthName(monthOf(next)), nextYear: +next.slice(0, 4), podium, awards,
     nums: [[rows.length, "yarışmacı"], [rows.reduce((s, [, p]) => s + p.played, 0), "cevap"], [rows.reduce((s, [, p]) => s + p.ok, 0), "puan"]],
     nightmare: trap ? { q: trap.q, right: trap.o[trap.right], of: trap.of, ok: trap.of - trap.missed } : null,
     me: mine >= 0 ? { ...who(mine), title: fact?.n ? titleOf(fact).replace(/^\S+\s/, "") : "" } : { name: state.me.name, color: state.me.color, light: state.me.light, played: 0 },
@@ -104,7 +100,7 @@ async function play(m) {
   const hide = () => { if (document.hidden) setPaused(true); };
   addEventListener("keydown", key); addEventListener("resize", size); document.addEventListener("visibilitychange", hide);
   let lib, D;
-  try { [lib, D] = await Promise.all([import("./wrapped-scenes.js?v=39"), build(m), ...["600 50px Poppins", "800 50px Poppins"].map(f => document.fonts.load(f, "aşğİ").catch(() => {}))]); }
+  try { [lib, D] = await Promise.all([import("./wrapped-scenes.js?v=40"), build(m), ...["600 50px Poppins", "800 50px Poppins"].map(f => document.fonts.load(f, "aşğİ").catch(() => {}))]); }
   catch (e) { toast("Wrapped açılamadı: " + errMsg(e), "err"); if (!closed) close(); return; }
   if (closed) return;
   S = lib.buildScenes(D); load.remove(); const g = canvas.getContext("2d"); let scale = 1;

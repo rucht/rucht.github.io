@@ -1,7 +1,7 @@
 // 🎄 New Year look, by itself every year from 31 December to 3 January (Turkey time): colours, lights, snow, a countdown
 // under every city, and fireworks when a city reaches midnight.
-import { $, el, toast, trDayKey } from "./core.js?v=39";
-import { CITIES } from "./config.js?v=39";
+import { $, el, toast, trDayKey } from "./core.js?v=40";
+import { CITIES } from "./config.js?v=40";
 
 const NAMES = { "12-31": 1, "01-01": 0, "01-02": 0, "01-03": 0 }, COLORS = ["#ffcf4a", "#ff5d6c", "#5fe0a8", "#7cc4ff", "#ff9ad5"];
 const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
