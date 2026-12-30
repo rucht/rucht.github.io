@@ -105,14 +105,18 @@ function quizDailyText(ctx, yesterdayKey, quiz) {
   if (byScore[2].length) parts.push(`${listNames(byScore[2])} 2/2 🎯`);
   if (byScore[1].length) parts.push(`${listNames(byScore[1])} 1/2`);
   if (byScore[0].length) parts.push(`${listNames(byScore[0])} 0/2`);
-  const pts = Object.entries(quiz.scoresFrom(ctx, yesterdayKey)).sort((a, b) => b[1].ok - a[1].ok || a[1].played - b[1].played);
+  const pts = quiz.ranking(quiz.scoresFrom(ctx, yesterdayKey)), today = quiz.addDays(yesterdayKey, 1);
   let leader = "";
   if (pts.length && pts[0][1].ok > 0) {
     const top = pts.filter(([, p]) => p.ok === pts[0][1].ok).map(([n]) => n);
     leader = ` · Lider: ${listNames(top)} (${pts[0][1].ok})`;
   }
-  const askers = quiz.slotsOf(ctx.slots, quiz.addDays(yesterdayKey, 1)).map(k => ctx.slots[k].by);
+  const askers = quiz.slotsOf(ctx.slots, today).map(k => ctx.slots[k].by);
   const bonus = askers.length ? ` · ⭐ Bonus: ${listNames(askers)} soruyor` : "";
+  if (today.endsWith("-01") && pts.length && pts[0][1].ok > 0) {        // a new month: say who won the last one
+    const name = k => new Date(k + "T12:00:00Z").toLocaleDateString("tr-TR", { month: "long", timeZone: "UTC" });
+    return `🏆 ${name(yesterdayKey)} şampiyonu: ${pts[0][0]} (${pts[0][1].ok} puan)!${pts[1] ? ` 🥈 ${pts[1][0]}` : ""}${pts[2] ? ` 🥉 ${pts[2][0]}` : ""} · ${name(today)} sıfırdan başladı, yeni sorular hazır!${bonus}`;
+  }
   return (parts.length
     ? `🧠 Yeni sorular hazır! Dün: ${parts.join(", ")}${leader}`
     : `🧠 Yeni sorular hazır! Bugünün 2 sorusu seni bekliyor${leader}`) + bonus;

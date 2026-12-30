@@ -54,9 +54,17 @@ export function streakOf(ctx, name, todayKey) {
 
 // Points: 1 per correct daily answer, bonusWorth() per correct bonus answer.
 // ctx = { trivia, keys, slots, bonusAns, bonusKeys }; days whose answers aren't readable yet are left out.
+// The table starts again on the 1st of every month; nothing is deleted, older months are counted the same way by
+// passing their month or last day. Streaks run on across months.
 // Returns { name: { ok: points, played: questions answered, today: points today, streak } }.
+export const monthOf = key => key.slice(0, 7);
+export const lastDayOf = month => addDays(new Date(Date.UTC(+month.slice(0, 4), +month.slice(5, 7), 1)).toISOString().slice(0, 10), -1);
+export function monthsUntil(todayKey) {          // finished months, the newest first
+  const out = []; for (let m = monthOf(START); m < monthOf(todayKey); m = monthOf(addDays(lastDayOf(m), 1))) out.unshift(m); return out;
+}
+export const ranking = pts => Object.entries(pts).filter(([, p]) => p.played).sort((a, b) => b[1].ok - a[1].ok || a[1].played - b[1].played);
 export function scoresFrom(ctx, todayKey) {
-  const pts = {};
+  const pts = {}, month = monthOf(todayKey);
   const add = (name, key, right, worth) => {
     const p = (pts[name] ||= { ok: 0, played: 0, today: 0, streak: 0 });
     p.played++;
@@ -64,16 +72,16 @@ export function scoresFrom(ctx, todayKey) {
   };
   for (const [key, byName] of Object.entries(ctx.trivia || {})) {
     const keys = ctx.keys?.[key];
-    if (key < START || !keys) continue;
+    if (key < START || !keys || monthOf(key) !== month) continue;
     for (const [name, ans] of Object.entries(byName || {}))
       for (let i = 0; i < PER_DAY; i++) if (valid(ans?.[i], key)) add(name, key, ans[i].a === keys[i], 1);
   }
   for (const [key, byName] of Object.entries(ctx.bonusAns || {})) {
     const right = ctx.bonusKeys?.[key], by = ctx.slots?.[key]?.by;
-    if (typeof right !== "number" || !by) continue;
+    if (typeof right !== "number" || !by || monthOf(key) !== month) continue;
     for (const [name, a] of Object.entries(byName || {})) if (name !== by && valid(a, slotDay(key))) add(name, key, a.a === right, bonusWorth(key));
   }
-  for (const x of PENALTIES) if (pts[x.name] && x.day <= todayKey) pts[x.name].ok = Math.max(0, pts[x.name].ok - x.points);
+  for (const x of PENALTIES) if (pts[x.name] && monthOf(x.day) === month && x.day <= todayKey) pts[x.name].ok = Math.max(0, pts[x.name].ok - x.points);
   for (const name in pts) pts[name].streak = streakOf(ctx, name, todayKey);
   return pts;
 }

@@ -1,9 +1,9 @@
 // "Sorun mu var?" diagnostics: shows what this device stores and allows (login storage, Home
 // Screen mode, notifications), so a friend can send a screenshot when something doesn't work.
 // Reads only; changes nothing.
-import { auth, state, $ } from "./core.js?v=37";
+import { auth, state, $ } from "./core.js?v=38";
 
-const SITE_VERSION = 37;
+const SITE_VERSION = 38;
 const yes = b => (b ? "✅ evet" : "❌ hayır");
 
 async function idbCount(dbName, store) {

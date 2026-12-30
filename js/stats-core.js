@@ -1,5 +1,5 @@
 // Quiz analysis: pure calculations (no browser code), from finished days only, so today's answers never leak.
-import { START, PER_DAY, addDays, dayStart, valid } from "./quiz-core.js?v=37";
+import { START, PER_DAY, addDays, dayStart, valid } from "./quiz-core.js?v=38";
 
 export const MIN_CAT = 3;                        // answers needed before a category says anything about a person
 const MIN_PAIR = 8, MIN_VOTES = 4;               // shared questions for a "brain twin"; answers for wolf / trap questions

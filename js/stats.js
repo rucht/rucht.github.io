@@ -1,10 +1,10 @@
 // "📊 Quiz Analizi": the group's and each person's quiz analysis. Everything is worked out on this device from the
 // answers the quiz already loads; only the texts of finished questions are fetched (once, then remembered).
 import { ref, get } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-database.js";
-import { db, $, el, badge, state, trDayKey, USERS } from "./core.js?v=37";
-import { START, addDays } from "./quiz-core.js?v=37";
-import { quizCtx, onQuiz } from "./quiz.js?v=37";
-import { analyse, questionList, titleOf, habitOf, emojiOf, CATS, MIN_CAT } from "./stats-core.js?v=37";
+import { db, $, el, badge, state, trDayKey, USERS } from "./core.js?v=38";
+import { START, addDays, monthOf } from "./quiz-core.js?v=38";
+import { quizCtx, onQuiz } from "./quiz.js?v=38";
+import { analyse, questionList, titleOf, habitOf, emojiOf, CATS, MIN_CAT } from "./stats-core.js?v=38";
 
 const LS = "quiz:q", ALL = "*";
 let questions = {}, view = ALL, opened = false, loading = false;
@@ -16,7 +16,15 @@ export function initStats() {
   if (opened) return; opened = true;
   onQuiz(() => { render(); load(); }); render(); load();
 }
-async function load() {
+let loadJob = null;
+const load = () => loadJob ||= loadNow().finally(() => { loadJob = null; });
+// Analysis of one month (its finished days), for the Wrapped
+export async function monthFacts(m) {
+  await load();
+  const names = USERS.map(u => u.name), list = questionList({ questions, keys: quizCtx.keys, trivia: quizCtx.trivia, today: trDayKey(), names }).filter(x => monthOf(x.day) === m);
+  return list.length ? analyse(list, names) : null;
+}
+async function loadNow() {
   if (loading) return;
   const need = [], today = trDayKey();
   for (let k = START; k < today; k = addDays(k, 1)) if (questions[k] === undefined) need.push(k);

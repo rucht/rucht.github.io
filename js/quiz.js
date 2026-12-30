@@ -3,9 +3,10 @@
 // open up step by step: a day's questions when the day begins, its answers once you've answered.
 // Rules and points: quiz-core.js. Writing a bonus question: bonus-form.js.
 import { ref, onValue, get, set, serverTimestamp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-database.js";
-import { db, $, el, badge, toast, errMsg, state, trDayKey, USERS } from "./core.js?v=37";
-import { START, PER_DAY, addDays, dayEnd, afterReset, valid, scoresFrom, streakOf, slotDay, slotsOf, bonusWorth } from "./quiz-core.js?v=37";
-import { initBonusForm, openBonusForm, withdrawBonus } from "./bonus-form.js?v=37";
+import { db, $, el, badge, toast, errMsg, state, trDayKey, USERS } from "./core.js?v=38";
+import { START, PER_DAY, addDays, dayEnd, afterReset, valid, scoresFrom, streakOf, monthOf, monthsUntil, lastDayOf, ranking, slotDay, slotsOf, bonusWorth } from "./quiz-core.js?v=38";
+import { wrappedButton } from "./wrapped.js?v=38";
+import { initBonusForm, openBonusForm, withdrawBonus } from "./bonus-form.js?v=38";
 
 const LETTERS = ["A", "B", "C", "D"];
 const ctx = { trivia: {}, keys: {}, slots: {}, bonusAns: {}, bonusKeys: {} };
@@ -70,6 +71,7 @@ async function loadOnce() {
 export function initQuiz() {
   if (started) return; started = true;
   initBonusForm({ slots: () => ctx.slots, round: () => round || 1 });
+  document.addEventListener("wrapped", render);
   onValue(ref(db, "bonus_round"), s => { round = s.val() || 1; render(); }, () => { round = 1; render(); });
   onValue(ref(db, "bonus_pending"), s => { asked = s.val() || {}; render(); }, () => { asked = {}; render(); });
   const watch = (path, field) => onValue(ref(db, path), s => { ctx[field] = s.val() || {}; render(); load(); },
@@ -233,11 +235,11 @@ function askRow(today) {
 /* ── scoreboard ──────────────────────────────────────────────────── */
 function board(today, todayData) {
   const sb = el("div", "qz-board");
-  sb.appendChild(el("div", "qz-board-title", "🏆 Puan durumu"));
+  sb.appendChild(el("div", "qz-board-title", `🏆 ${monthName(monthOf(today))} puan durumu`));
   if (!ready) { sb.appendChild(el("p", "qz-note", "Yükleniyor…")); return sb; }
   const pts = scoresFrom(ctx, today);
-  const rows = Object.entries(pts).filter(([n]) => USERS.some(u => u.name === n)).sort((a, b) => b[1].ok - a[1].ok || a[1].played - b[1].played);
-  if (!rows.length) sb.appendChild(el("p", "qz-note", "İlk cevaplar gelince tablo burada oluşacak."));
+  const rows = ranking(pts).filter(([n]) => USERS.some(u => u.name === n));
+  if (!rows.length) sb.appendChild(el("p", "qz-note", "Yeni ay, herkes sıfırdan başlıyor! İlk cevaplar gelince tablo burada oluşacak."));
   const medals = ["🥇", "🥈", "🥉"], hidden = !ctx.keys[today];
   rows.forEach(([n, p], i) => {
     const r = el("div", "qz-row"), done = todayData[n]?.[0] != null && todayData[n]?.[1] != null;
@@ -249,7 +251,26 @@ function board(today, todayData) {
   });
   const bonusHidden = slotsOf(ctx.slots, today).some(k => typeof ctx.bonusKeys[k] !== "number" && Object.keys(ctx.bonusAns[k] || {}).length);
   if ((hidden && Object.keys(todayData).length) || bonusHidden) sb.appendChild(el("p", "qz-note", "Bugünün puanları, sen cevaplayınca tabloya eklenir."));
+  if (today === lastDayOf(monthOf(today))) sb.appendChild(el("p", "qz-note", "⏳ Ayın son günü! Yeni sorularla birlikte tablo sıfırlanır, bu ayın sonucu “Geçen aylar”da kalır."));
+  const past = monthsUntil(today);
+  if (past.length) sb.appendChild(pastMonths(past));
   return sb;
+}
+const monthName = m => new Date(m + "-15T12:00:00Z").toLocaleDateString("tr-TR", { month: "long", timeZone: "UTC" }).replace(/^./, c => c.toLocaleUpperCase("tr"));
+// Finished months: the champion, and the whole table when opened
+let openMonth = null;
+function pastMonths(list) {
+  const box = el("div", "qz-past"); box.appendChild(el("div", "qz-past-title", "🏛️ Geçen aylar"));
+  list.forEach(m => {
+    const rows = ranking(scoresFrom(ctx, lastDayOf(m))).filter(([n]) => USERS.some(u => u.name === n)); if (!rows.length) return;
+    const d = el("details", "qz-month"), s = el("summary"); d.open = openMonth === m;
+    s.append(el("b", null, `${monthName(m)} ${m.slice(0, 4)}`), el("span", null, "👑"), badge(rows[0][0], "qz-badge"), el("span", "qz-pts", `${rows[0][1].ok} puan`));
+    d.addEventListener("toggle", () => { if (d.open) openMonth = m; else if (openMonth === m) openMonth = null; });
+    d.appendChild(s); const w = wrappedButton(m); if (w) d.appendChild(w);
+    rows.forEach(([n, p], i) => { const r = el("div", "qz-row"); r.append(el("span", "qz-rank", (p.ok > 0 && ["🥇", "🥈", "🥉"][i]) || `${i + 1}.`), badge(n, "qz-badge"), el("span", "qz-today"), el("span", "qz-pts", `${p.ok} puan`), el("span", "qz-played", `${p.played} soru`)); d.appendChild(r); });
+    box.appendChild(d);
+  });
+  return box;
 }
 
 /* ── render ──────────────────────────────────────────────────────── */

@@ -4,3 +4,6 @@ functions/node_modules/
 *.local
 firebase-debug.log
 quiz-private.json
+quiz-yeni-*.json
+wrapped-*.json
+photos/

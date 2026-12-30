@@ -354,6 +354,10 @@
     "likes_emoji": {
       ".read": "auth != null && root.child('members').child(auth.uid).child('name').exists()",
       ".write": false
+    },
+    "wrapped": {
+      ".read": "auth != null && root.child('members').child(auth.uid).child('name').exists()",
+      ".write": false
     }
   }
 }
