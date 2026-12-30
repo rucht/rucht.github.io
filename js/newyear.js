@@ -1,7 +1,7 @@
 // 🎄 New Year look, by itself every year from 31 December to 3 January (Turkey time): colours, lights, snow, a countdown
 // under every city, and fireworks when a city reaches midnight.
-import { $, el, toast, trDayKey } from "./core.js?v=38";
-import { CITIES } from "./config.js?v=38";
+import { $, el, toast, trDayKey } from "./core.js?v=39";
+import { CITIES } from "./config.js?v=39";
 
 const NAMES = { "12-31": 1, "01-01": 0, "01-02": 0, "01-03": 0 }, COLORS = ["#ffcf4a", "#ff5d6c", "#5fe0a8", "#7cc4ff", "#ff9ad5"];
 const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -11,7 +11,7 @@ function offset(tz, ms) {                        // how far a time zone is ahead
   return Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second) - Math.floor(ms / 1000) * 1000;
 }
 export const newYearIn = (tz, year) => { const u = Date.UTC(year, 0, 1); return u - offset(tz, u - offset(tz, u)); };
-const left = ms => { const s = Math.ceil(ms / 1000), h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), p = x => String(x).padStart(2, "0"); return h ? `${h} sa ${p(m)} dk ${p(s % 60)} sn` : `${p(m)}:${p(s % 60)}`; };
+export const left = ms => { const s = Math.ceil(ms / 1000), h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), p = x => String(x).padStart(2, "0"); return h ? `${h} sa ${p(m)} dk ${p(s % 60)} sn` : `${p(m)}:${p(s % 60)}`; };
 // Turkish ending for "to <year>": 2027'ye, 2030'a …
 const toYear = y => y + "'" + (y % 10 ? ["", "e", "ye", "e", "e", "e", "ya", "ye", "e", "a"][y % 10] : ({ 10: "a", 20: "ye", 30: "a", 40: "a", 50: "ye", 60: "a", 70: "e", 80: "e", 90: "a" }[y % 100] || "e"));
 

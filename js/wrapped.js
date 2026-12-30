@@ -2,11 +2,12 @@
 // quiz on this device; the photos and award texts are only in the database: wrapped/<month> = { open, photos, awards }.
 // On the last day of a month it opens at "open" once the regular players are done, and in any case when the month is over.
 import { ref, get, onValue } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-database.js";
-import { db, $, el, badge, toast, errMsg, state, trDayKey, userInfo, USERS } from "./core.js?v=38";
-import { quizCtx, onQuiz } from "./quiz.js?v=38";
-import { addDays, valid, monthOf, lastDayOf, scoresFrom, ranking, slotsOf } from "./quiz-core.js?v=38";
-import { monthFacts } from "./stats.js?v=38";
-import { titleOf } from "./stats-core.js?v=38";
+import { db, $, el, badge, toast, errMsg, state, trDayKey, userInfo, USERS } from "./core.js?v=39";
+import { quizCtx, onQuiz } from "./quiz.js?v=39";
+import { addDays, valid, monthOf, lastDayOf, scoresFrom, ranking, slotsOf } from "./quiz-core.js?v=39";
+import { monthFacts } from "./stats.js?v=39";
+import { titleOf } from "./stats-core.js?v=39";
+import { left } from "./newyear.js?v=39";
 
 const opens = {};                                // month -> time it opens (null = there is none)
 const monthName = m => new Date(m + "-15T12:00:00Z").toLocaleDateString("tr-TR", { month: "long", timeZone: "UTC" }).replace(/^./, c => c.toLocaleUpperCase("tr"));
@@ -20,6 +21,10 @@ function watchMonth(m) {
 export function initWrapped() {
   watchMonth(candidate()); onQuiz(render); render();
   setInterval(() => { watchMonth(candidate()); render(); }, 30000);
+  setInterval(() => {                            // live countdown on the card
+    const c = document.querySelector("#wrapped-slot .wr-count"), t = opens[candidate()]; if (!c) return;
+    if (t > Date.now()) c.textContent = left(t - Date.now()); else render();
+  }, 1000);
 }
 
 // { ready } | { soon: time } | { mine: true } | { wait: [names] } | null
@@ -41,7 +46,7 @@ function render() {
   const txt = el("span", "wr-text"), sub = el("span", "wr-sub");
   txt.append(el("b", null, `${monthName(m)} Wrapped`), sub); b.append(el("span", "wr-play", s.ready ? "▶" : "🎁"), txt);
   if (s.ready) sub.textContent = "Ayın şampiyonları, özel ödüller ve senin karnen hazır!";
-  else if (s.soon) sub.textContent = `Açılış: ${new Date(s.soon).toLocaleString("tr-TR", { weekday: "long", hour: "2-digit", minute: "2-digit" })}`;
+  else if (s.soon) { sub.append("Açılmasına ", el("b", "wr-count", left(s.soon - Date.now()))); }
   else if (s.mine) sub.textContent = "Açmak için önce bugünün sorularını ve bonusları bitir";
   else if (s.wait) { sub.append("Ayın son soruları bitince açılacak. Beklenen: "); s.wait.forEach(n => sub.appendChild(badge(n, "qz-badge"))); }
   else sub.textContent = "Hazırlanıyor…";
@@ -99,7 +104,7 @@ async function play(m) {
   const hide = () => { if (document.hidden) setPaused(true); };
   addEventListener("keydown", key); addEventListener("resize", size); document.addEventListener("visibilitychange", hide);
   let lib, D;
-  try { [lib, D] = await Promise.all([import("./wrapped-scenes.js?v=38"), build(m), ...["600 50px Poppins", "800 50px Poppins"].map(f => document.fonts.load(f, "aşğİ").catch(() => {}))]); }
+  try { [lib, D] = await Promise.all([import("./wrapped-scenes.js?v=39"), build(m), ...["600 50px Poppins", "800 50px Poppins"].map(f => document.fonts.load(f, "aşğİ").catch(() => {}))]); }
   catch (e) { toast("Wrapped açılamadı: " + errMsg(e), "err"); if (!closed) close(); return; }
   if (closed) return;
   S = lib.buildScenes(D); load.remove(); const g = canvas.getContext("2d"); let scale = 1;
