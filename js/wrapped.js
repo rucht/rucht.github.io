@@ -2,12 +2,12 @@
 // quiz on this device; the photos and texts are only in the database: wrapped/<month> = { open, photos, awards, finale, table }.
 // It opens at "open". "table" is the final standings, for somebody whose device can't see the last day's answers yet.
 import { ref, get, onValue } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-database.js";
-import { db, $, el, toast, errMsg, state, trDayKey, userInfo, USERS } from "./core.js?v=40";
-import { quizCtx, onQuiz } from "./quiz.js?v=40";
-import { addDays, monthOf, lastDayOf, scoresFrom, ranking, slotsOf } from "./quiz-core.js?v=40";
-import { monthFacts } from "./stats.js?v=40";
-import { titleOf } from "./stats-core.js?v=40";
-import { left } from "./newyear.js?v=40";
+import { db, $, el, toast, errMsg, state, trDayKey, userInfo, USERS } from "./core.js?v=41";
+import { quizCtx, onQuiz } from "./quiz.js?v=41";
+import { addDays, monthOf, lastDayOf, scoresFrom, ranking, slotsOf } from "./quiz-core.js?v=41";
+import { monthFacts } from "./stats.js?v=41";
+import { titleOf } from "./stats-core.js?v=41";
+import { left } from "./newyear.js?v=41";
 
 const opens = {};                                // month -> time it opens (null = there is none)
 const monthName = m => new Date(m + "-15T12:00:00Z").toLocaleDateString("tr-TR", { month: "long", timeZone: "UTC" }).replace(/^./, c => c.toLocaleUpperCase("tr"));
@@ -74,7 +74,10 @@ async function build(m) {
     return { ...p, art: a.art, title: a.title, text: a.text.replace(/\{(\w+)\}/g, (_, x) => v[x] ?? "") };
   }).reverse().slice(-6);
   const mine = rows.findIndex(([n]) => n === state.me.name), trap = facts?.traps[0], fact = facts?.people[state.me.name], next = addDays(lastDayOf(m), 1);
-  const finale = extra.finale && { ...extra.finale, img: await picture(extra.finale.img) };
+  // the group's joke award: the two with the fewest points per question, among people with enough answers
+  const min = extra.finale?.min || 10, per = i => rows[i][1].ok / rows[i][1].played;
+  const finale = extra.finale && { ...extra.finale, img: await picture(extra.finale.img), note: String(extra.finale.note).replace("{min}", min),
+    who: rows.map((_, i) => i).filter(i => rows[i][1].played >= min).sort((a, b) => per(a) - per(b)).slice(0, 2).map(i => ({ ...who(i), per: per(i).toFixed(2).replace(".", ",") })) };
   return {
     finale, month: monthName(m), year: +m.slice(0, 4), next: monthName(monthOf(next)), nextYear: +next.slice(0, 4), podium, awards,
     nums: [[rows.length, "yarışmacı"], [rows.reduce((s, [, p]) => s + p.played, 0), "cevap"], [rows.reduce((s, [, p]) => s + p.ok, 0), "puan"]],
@@ -100,7 +103,7 @@ async function play(m) {
   const hide = () => { if (document.hidden) setPaused(true); };
   addEventListener("keydown", key); addEventListener("resize", size); document.addEventListener("visibilitychange", hide);
   let lib, D;
-  try { [lib, D] = await Promise.all([import("./wrapped-scenes.js?v=40"), build(m), ...["600 50px Poppins", "800 50px Poppins"].map(f => document.fonts.load(f, "aşğİ").catch(() => {}))]); }
+  try { [lib, D] = await Promise.all([import("./wrapped-scenes.js?v=41"), build(m), ...["600 50px Poppins", "800 50px Poppins"].map(f => document.fonts.load(f, "aşğİ").catch(() => {}))]); }
   catch (e) { toast("Wrapped açılamadı: " + errMsg(e), "err"); if (!closed) close(); return; }
   if (closed) return;
   S = lib.buildScenes(D); load.remove(); const g = canvas.getContext("2d"); let scale = 1;

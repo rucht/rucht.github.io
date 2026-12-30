@@ -2,7 +2,7 @@
 // the site (wrapped.js) and makes the video file. No photos, names or jokes live here: they come with the data.
 //   D = { month, year, next, nextYear, nums: [[n, label], …], nightmare: { q, right, of, ok } | null, me: {…} | null,
 //         awards: [{ name, color, light, rank, pts, art, title, text }], podium: [1st, 2nd, 3rd: { name, color, light, pts, line, img }],
-//         finale: { title, caption, img } | null }
+//         finale: { intro, lead, title, note, img, who: [{ name, color, light, per }] } | null }
 export const W = 1080, H = 1920;
 const TAU = Math.PI * 2, F = (w, s) => `${w} ${s}px Poppins, sans-serif`;
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
@@ -317,6 +317,21 @@ export function buildScenes(D) {
     confetti(g, t, 170, 3, 3.4); confetti(g, t, 150, 4, 7.4);
   }, (ac, o, t) => { [1.75, 2.55, 3.35].forEach((x, i) => tone(ac, o, t + x - .2, 130 - i * 15, .4, .5, "sine", 38)); crash(ac, o, t + 3.4, .14); syne(ac, o, t, 0, 24); });
 
+  if (D.finale?.img && D.finale.who.length) add("finale", 10, (g, t) => {     // the group's own joke award
+    const p = D.finale, h = 2.3, k = at(t, h, .45); back0(g, "#4a2a86", "#140a2e"); rays(g, W / 2, 900, t, "#fff", k ? .08 : .04); garland(g, t);
+    if (!k) { const a = 1 + .02 * Math.sin(t * 16) * at(t, .8, 1.4);
+      pop(g, W / 2, 860, back(at(t, .15, .5)) * a, () => text(g, p.intro, 0, 0, 230, { c: GOLD, max: 860 })); pop(g, W / 2, 1090, back(at(t, .8, .5)) * a, () => text(g, p.lead, 0, 0, 110, { max: 940 })); return; }
+    pop(g, W / 2, 390, back(at(t, h + .1, .5)), () => text(g, p.title.toLocaleUpperCase("tr"), 0, 0, 130, { c: GOLD, max: 960 }));
+    const ih = 800, iw = Math.min(780, ih * p.img.width / p.img.height), q = t - h - .45, hit = q > 0 ? Math.sin(q * 40) * 12 * Math.exp(-q * 6) : 0;
+    g.save(); g.translate(W / 2 + hit, 900); g.rotate(-.03 + (1 - out(k)) * .5); const z = 2.6 - 1.6 * out(k); g.scale(z, z); g.globalAlpha = clamp(k * 3);
+    g.shadowColor = "rgba(0,0,0,.55)"; g.shadowBlur = 60; g.shadowOffsetY = 22; g.fillStyle = "#fffdf7"; g.fillRect(-iw / 2 - 30, -ih / 2 - 30, iw + 60, ih + 60); g.shadowColor = "transparent";
+    g.imageSmoothingQuality = "high"; g.drawImage(p.img, -iw / 2, -ih / 2, iw, ih); g.restore();
+    p.who.forEach((u, i) => pop(g, W / 2 + (i - (p.who.length - 1) / 2) * 450, 1480, back(at(t, h + 1.1 + i * .35, .5)), () => {
+      g.fillStyle = "rgba(0,0,0,.3)"; g.beginPath(); g.roundRect(-205, -95, 410, 215, 36); g.fill(); g.fillStyle = u.color; g.beginPath(); g.roundRect(-150, -72, 300, 104, 30); g.fill();
+      text(g, u.name, 0, 8, 78, { c: u.light ? "#1c1917" : "#fff", max: 270 }); text(g, `${u.per} puan / soru`, 0, 92, 44, { w: 600, max: 380 }); }));
+    para(g, "* " + p.note, W / 2, 1690, 36, { max: 880, lh: 1.35, a: .9 * at(t, h + 2.1, .5) });
+  }, (ac, o, t) => { whoosh(ac, o, t + .05); bell(ac, o, t + .85, 76, .15); roll(ac, o, t + .4, 1.95); tone(ac, o, t + 2.7, 120, .5, .7, "sine", 34); noise(ac, o, t + 2.7, .5, .25, 900, "lowpass"); [[58, 3.05, .28], [57, 3.35, .28], [56, 3.65, .28], [55, 3.95, 1.1]].forEach(([n, x, l], i) => tone(ac, o, t + x, hz(n), l, .15, "sawtooth", i === 3 ? hz(51) : 0)); bed(ac, o, t + 4, 6, 1); });
+
   add("outro", 6, (g, t) => {
     back0(g, "#c1121f", "#4a0510"); rays(g, W / 2, 900, t, "#fff", .06); snow(g, t); garland(g, t);
     pop(g, W / 2, 640, back(at(t, .2, .6)), () => { text(g, `${D.next} ayında`, 0, -40, 84, { w: 600, max: 900 }); text(g, "herkes 0 puan", 0, 80, 124, { max: 940 }); });
@@ -326,15 +341,5 @@ export function buildScenes(D) {
     show(g, t, [[1.5, 220, 420, GOLD, .9], [2, 870, 400, "#7ee0b5", .9], [3.1, 180, 1500, "#8fc7ff", 1], [3.6, 900, 1480, GOLD, 1], [4.4, 540, 380, "#ff8fd0", 1]]);
     g.globalAlpha = at(t, 5.6, .4); g.fillStyle = "#000"; g.fillRect(0, 0, W, H); g.globalAlpha = 1;
   }, (ac, o, t) => { syne(ac, o, t, 24, 40); crash(ac, o, t + 1.4, .1); });
-
-  if (D.finale?.img) add("finale", 6, (g, t) => {     // after the credits: the group's own joke picture
-    const p = D.finale, k = at(t, 1.1, .45); back0(g, "#2a2f45", "#0a0c16"); if (k) rays(g, W / 2, 1020, t, "#fff", .06);
-    para(g, p.title, W / 2, 400, 84, { w: 800, max: 940, lh: 1.16, a: at(t, .2, .4) });
-    const ih = 940, iw = Math.min(800, ih * p.img.width / p.img.height), hit = t > 1.55 ? Math.sin((t - 1.55) * 40) * 12 * Math.exp(-(t - 1.55) * 6) : 0;
-    if (k) { g.save(); g.translate(W / 2 + hit, 1110); g.rotate(-.035 + (1 - out(k)) * .5); const z = 2.6 - 1.6 * out(k) + .03 * Math.max(0, t - 1.6) / 4; g.scale(z, z); g.globalAlpha = clamp(k * 3);
-      g.shadowColor = "rgba(0,0,0,.55)"; g.shadowBlur = 60; g.shadowOffsetY = 22; g.fillStyle = "#fffdf7"; g.fillRect(-iw / 2 - 34, -ih / 2 - 34 - 50, iw + 68, ih + 68 + 116); g.shadowColor = "transparent";
-      g.imageSmoothingQuality = "high"; g.drawImage(p.img, -iw / 2, -ih / 2 - 50, iw, ih); text(g, p.caption, 0, ih / 2 + 58, 76, { c: "#1c1917", max: iw }); g.restore(); }
-    g.globalAlpha = Math.max(1 - at(t, 0, .25), at(t, 5.6, .4)); g.fillStyle = "#000"; g.fillRect(0, 0, W, H); g.globalAlpha = 1;
-  }, (ac, o, t) => { [.1, .45, .8].forEach((x, i) => tone(ac, o, t + x, hz(55 - i), .3, .16, "triangle")); whoosh(ac, o, t + 1.15); tone(ac, o, t + 1.5, 120, .5, .7, "sine", 34); noise(ac, o, t + 1.5, .5, .25, 900, "lowpass"); [[58, 1.9, .28], [57, 2.2, .28], [56, 2.5, .28], [55, 2.8, 1.2]].forEach(([n, x, l], i) => tone(ac, o, t + x, hz(n), l, .15, "sawtooth", i === 3 ? hz(51) : 0)); bed(ac, o, t + 4, 2, 0); });
   return S;
 }
