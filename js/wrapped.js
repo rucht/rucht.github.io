@@ -2,12 +2,12 @@
 // quiz on this device; the photos and texts are only in the database: wrapped/<month> = { open, photos, awards, finale, table }.
 // It opens at "open". "table" is the final standings, for somebody whose device can't see the last day's answers yet.
 import { ref, get, onValue } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-database.js";
-import { db, $, el, toast, errMsg, state, trDayKey, userInfo, USERS } from "./core.js?v=41";
-import { quizCtx, onQuiz } from "./quiz.js?v=41";
-import { addDays, monthOf, lastDayOf, scoresFrom, ranking, slotsOf } from "./quiz-core.js?v=41";
-import { monthFacts } from "./stats.js?v=41";
-import { titleOf } from "./stats-core.js?v=41";
-import { left } from "./newyear.js?v=41";
+import { db, $, el, toast, errMsg, state, trDayKey, userInfo, USERS } from "./core.js?v=42";
+import { quizCtx, onQuiz } from "./quiz.js?v=42";
+import { addDays, monthOf, lastDayOf, scoresFrom, ranking, slotsOf } from "./quiz-core.js?v=42";
+import { monthFacts } from "./stats.js?v=42";
+import { titleOf } from "./stats-core.js?v=42";
+import { left } from "./newyear.js?v=42";
 
 const opens = {};                                // month -> time it opens (null = there is none)
 const monthName = m => new Date(m + "-15T12:00:00Z").toLocaleDateString("tr-TR", { month: "long", timeZone: "UTC" }).replace(/^./, c => c.toLocaleUpperCase("tr"));
@@ -86,10 +86,21 @@ async function build(m) {
   };
 }
 
+// iPhones mute web music while the ring switch is on silent, unless the page counts as a media player:
+// newer iOS has a setting for it; on older ones a silent, looping sound file has the same effect.
+function mediaSound() {
+  try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch {}
+  const n = 8000, v = new DataView(new ArrayBuffer(44 + n)), w = (o, t) => [...t].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
+  w(0, "RIFF"); v.setUint32(4, 36 + n, true); w(8, "WAVEfmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, 8000, true); v.setUint32(28, 8000, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true); w(36, "data"); v.setUint32(40, n, true);
+  for (let i = 0; i < n; i++) v.setUint8(44 + i, 128);
+  const url = URL.createObjectURL(new Blob([v], { type: "audio/wav" })), a = new Audio(url); a.loop = true; a.setAttribute("playsinline", ""); a.play().catch(() => {});
+  return { play: () => a.play().catch(() => {}), pause: () => a.pause(), stop() { a.pause(); a.removeAttribute("src"); URL.revokeObjectURL(url); try { if (navigator.audioSession) navigator.audioSession.type = "auto"; } catch {} } };
+}
+
 /* ── player ──────────────────────────────────────────────────────── */
 async function play(m) {
   if ($("wr-player")) return;
-  const AC = window.AudioContext || window.webkitAudioContext, ac = AC ? new AC() : null; ac?.resume();      // must start inside the tap
+  const media = mediaSound(), AC = window.AudioContext || window.webkitAudioContext, ac = AC ? new AC() : null; ac?.resume();      // must start inside the tap
   const box = el("div"), bars = el("div", "wr-bars"), canvas = el("canvas"), stage = el("div", "wr-stage"), load = el("p", "wr-load", "🎬 Hazırlanıyor…");
   box.id = "wr-player"; box.setAttribute("role", "dialog"); box.setAttribute("aria-label", `${monthName(m)} Wrapped`);
   const btn = (t, label, fn) => { const b = el("button", "wr-btn", t); b.type = "button"; b.setAttribute("aria-label", label); b.addEventListener("click", e => { e.stopPropagation(); fn(b); }); return b; };
@@ -98,12 +109,12 @@ async function play(m) {
   top.append(pauseB, btn("🔊", "Sesi aç veya kapat", b => { muted = !muted; b.textContent = muted ? "🔇" : "🔊"; if (master) master.gain.value = muted ? 0 : .8; }), btn("×", "Kapat", close));
   stage.append(canvas, bars, top); box.append(stage, load); document.body.append(box); document.body.classList.add("wr-open");
   if (ac) { master = ac.createDynamicsCompressor ? ac.createGain() : ac.createGain(); master.gain.value = .8; const c = ac.createDynamicsCompressor(); master.connect(c).connect(ac.destination); }
-  function close() { closed = true; cancelAnimationFrame(raf); removeEventListener("keydown", key); removeEventListener("resize", size); document.removeEventListener("visibilitychange", hide); ac?.close().catch(() => {}); box.remove(); document.body.classList.remove("wr-open"); render(); }
+  function close() { closed = true; cancelAnimationFrame(raf); removeEventListener("keydown", key); removeEventListener("resize", size); document.removeEventListener("visibilitychange", hide); ac?.close().catch(() => {}); media.stop(); box.remove(); document.body.classList.remove("wr-open"); render(); }
   const key = e => { if (e.key === "Escape") close(); else if (e.key === "ArrowRight") go(i + 1); else if (e.key === "ArrowLeft") go(i - 1); else if (e.key === " ") { e.preventDefault(); setPaused(!paused); } };
   const hide = () => { if (document.hidden) setPaused(true); };
   addEventListener("keydown", key); addEventListener("resize", size); document.addEventListener("visibilitychange", hide);
   let lib, D;
-  try { [lib, D] = await Promise.all([import("./wrapped-scenes.js?v=41"), build(m), ...["600 50px Poppins", "800 50px Poppins"].map(f => document.fonts.load(f, "aşğİ").catch(() => {}))]); }
+  try { [lib, D] = await Promise.all([import("./wrapped-scenes.js?v=42"), build(m), ...["600 50px Poppins", "800 50px Poppins"].map(f => document.fonts.load(f, "aşğİ").catch(() => {}))]); }
   catch (e) { toast("Wrapped açılamadı: " + errMsg(e), "err"); if (!closed) close(); return; }
   if (closed) return;
   S = lib.buildScenes(D); load.remove(); const g = canvas.getContext("2d"); let scale = 1;
@@ -117,13 +128,14 @@ async function play(m) {
   function go(n) {
     if (!S || n >= S.length) return; i = Math.max(0, n); t = 0; ended = false; box.querySelector(".wr-end")?.remove(); if (paused) setPaused(false); sound(); draw();
   }
-  function setPaused(p) { paused = p; pauseB.textContent = p ? "▶" : "⏸"; p ? ac?.suspend() : ac?.resume(); }
+  function setPaused(p) { paused = p; pauseB.textContent = p ? "▶" : "⏸"; if (p) { ac?.suspend(); media.pause(); } else { ac?.resume(); media.play(); } }
   function end() {
     ended = true; const e = el("div", "wr-end"), again = el("button", "wr-endb", "↺ Tekrar izle"), bye = el("button", "wr-endb main", "Kapat");
     again.addEventListener("click", x => { x.stopPropagation(); go(0); }); bye.addEventListener("click", x => { x.stopPropagation(); close(); }); e.append(again, bye); stage.appendChild(e);
   }
   // tap: right = next, left = back; hold = pause
   let held = 0;
+  stage.addEventListener("click", () => { if (ac && !paused && ac.state !== "running") { ac.resume(); media.play(); sound(); } });     // still silent: any tap wakes it
   stage.addEventListener("pointerdown", e => { if (e.target.closest("button")) return; held = Date.now(); if (!paused) setTimeout(() => { if (held && Date.now() - held >= 300) setPaused(true); }, 310); });
   stage.addEventListener("pointercancel", () => { if (held && paused) setPaused(false); held = 0; });
   stage.addEventListener("pointerup", e => { if (!held) return; const long = Date.now() - held >= 300, r = stage.getBoundingClientRect(); held = 0; if (long || paused) return setPaused(false); if (!ended) go((e.clientX - r.left) / r.width < .3 ? i - 1 : i + 1); });

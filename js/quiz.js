@@ -3,10 +3,10 @@
 // open up step by step: a day's questions when the day begins, its answers once you've answered.
 // Rules and points: quiz-core.js. Writing a bonus question: bonus-form.js.
 import { ref, onValue, get, set, serverTimestamp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-database.js";
-import { db, $, el, badge, toast, errMsg, state, trDayKey, USERS } from "./core.js?v=41";
-import { START, PER_DAY, addDays, dayEnd, afterReset, valid, scoresFrom, streakOf, monthOf, monthsUntil, lastDayOf, ranking, slotDay, slotsOf, bonusWorth } from "./quiz-core.js?v=41";
-import { wrappedButton } from "./wrapped.js?v=41";
-import { initBonusForm, openBonusForm, withdrawBonus } from "./bonus-form.js?v=41";
+import { db, $, el, badge, toast, errMsg, state, trDayKey, USERS } from "./core.js?v=42";
+import { START, PER_DAY, addDays, dayEnd, afterReset, valid, scoresFrom, streakOf, monthOf, monthsUntil, lastDayOf, ranking, slotDay, slotsOf, bonusWorth } from "./quiz-core.js?v=42";
+import { wrappedButton } from "./wrapped.js?v=42";
+import { initBonusForm, openBonusForm, withdrawBonus } from "./bonus-form.js?v=42";
 
 const LETTERS = ["A", "B", "C", "D"];
 const ctx = { trivia: {}, keys: {}, slots: {}, bonusAns: {}, bonusKeys: {} };
